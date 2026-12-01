@@ -31,3 +31,21 @@ enum dual_mode dual_mode_toggle(enum dual_mode mode) {
 bool dual_mode_record_is_init(const struct dual_mode_record *rec) {
     return rec->magic == DUAL_MODE_MAGIC && rec->mode == DUAL_MODE_RECORD_INIT;
 }
+
+bool dual_mode_record_is_blank(const struct dual_mode_record *rec) {
+    return rec->magic == 0xFFFFFFFFu && rec->mode == 0xFFFFFFFFu;
+}
+
+/*
+ * Slots are only ever written in order, so the first blank one ends the log.
+ * A slot left half written by a power cut isn't blank: it counts as used and
+ * decodes as STANDALONE, like any other unreadable record.
+ */
+size_t dual_mode_record_used(const struct dual_mode_record *slots, size_t n) {
+    size_t i = 0;
+
+    while (i < n && !dual_mode_record_is_blank(&slots[i])) {
+        i++;
+    }
+    return i;
+}
