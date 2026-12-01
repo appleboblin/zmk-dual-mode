@@ -1,7 +1,7 @@
-# Corne dual-mode config node (SPEC §5.5). Declared once in corne.keymap.
+# Dual-mode config node (SPEC §5.5). Declare it once in the keymap.
 # Its label must not be "dual_mode"; that label belongs to the behavior.
 
-description: Corne dual-mode power-on override settings
+description: Dual-mode power-on override settings
 
 compatible: "zmk,dual-mode"
 
@@ -9,8 +9,17 @@ properties:
   override-key-position:
     type: int
     required: true
-    description: Left-half key position that, held at power-on, forces standalone mode.
+    description: >
+      Key position on the switching part that, held at power-on, forces
+      standalone mode.
   override-hold-ms:
     type: int
     default: 500
     description: How long the override key must stay pressed.
+  switching-positions:
+    type: array
+    description: >
+      Key positions on the part that switches (on a split keyboard, the
+      half with the dual-mode firmware). When set, the build fails if
+      override-key-position isn't one of them. Leave it out on a keyboard
+      that isn't split.
