@@ -13,7 +13,7 @@ jobs:
   host-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Mode record and CRC tests
         run: |
           set -euo pipefail
@@ -37,7 +37,7 @@ jobs:
         example: [corne, hummingbird]
     name: Example (${{ matrix.example }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Python packages
         run: |
@@ -57,7 +57,7 @@ jobs:
           cp tests/examples/${{ matrix.example }}/config/west.yml "$ws/config/"
           echo "WS=$ws" >> "$GITHUB_ENV"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         continue-on-error: true
         with:
           path: |
@@ -81,7 +81,7 @@ jobs:
           ZEPHYR_SDK_INSTALL_DIR="$sdk" tests/build_example.sh \
             tests/examples/${{ matrix.example }} "$WS" out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.example }}
           path: out/firmware
