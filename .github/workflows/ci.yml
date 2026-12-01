@@ -1,0 +1,83 @@
+# CI (PLAN 6.9): host tests, then each example keyboard built end to end
+# (every image in its build.yaml, the stub for its board, and the packed
+# switching part). The packed files are uploaded, one artifact per example.
+name: CI
+
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mode record and CRC tests
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cc -std=c11 -Wall -Wextra -Werror -I include \
+            src/mode_record.c tests/test_mode_record.c -o build/test_mode_record
+          build/test_mode_record
+          cc -std=c11 -Wall -Wextra -Werror -I stub \
+            stub/crc32.c stub/test_crc32.c -o build/test_crc32
+          build/test_crc32
+
+  example:
+    needs: host-tests
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:stable
+    strategy:
+      fail-fast: false
+      matrix:
+        # corne: split, nice!nano; hummingbird: not split, XIAO nRF52840.
+        example: [corne, hummingbird]
+    name: Example (${{ matrix.example }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python packages
+        run: |
+          python3 -c "import yaml, intelhex" 2>/dev/null && exit 0
+          # The ZMK build image has no pip3 command; try what's there.
+          python3 -m pip install -q pyyaml intelhex 2>/dev/null \
+            || python3 -m pip install -q --break-system-packages pyyaml intelhex 2>/dev/null \
+            || { apt-get update -qq && apt-get install -y -qq python3-yaml python3-intelhex; }
+          python3 -c "import yaml, intelhex"
+
+      # West workspace outside the checkout, so ZMK and Zephyr aren't inside
+      # the module this run passes as an extra module.
+      - name: West workspace
+        run: |
+          ws="$RUNNER_TEMP/ws"
+          mkdir -p "$ws/config"
+          cp tests/examples/${{ matrix.example }}/config/west.yml "$ws/config/"
+          echo "WS=$ws" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: |
+            ${{ env.WS }}/modules/
+            ${{ env.WS }}/tools/
+            ${{ env.WS }}/zephyr/
+            ${{ env.WS }}/zmk/
+          key: west-${{ matrix.example }}-${{ hashFiles(format('tests/examples/{0}/config/west.yml', matrix.example)) }}
+
+      - name: West update
+        working-directory: ${{ env.WS }}
+        run: |
+          [ -d .west ] || west init -l config
+          west update --fetch-opt=--filter=tree:0
+          west zephyr-export
+
+      - name: Build and pack
+        shell: bash
+        run: |
+          sdk="${ZEPHYR_SDK_INSTALL_DIR:-$(ls -d /opt/zephyr-sdk-* | head -1)}"
+          ZEPHYR_SDK_INSTALL_DIR="$sdk" tests/build_example.sh \
+            tests/examples/${{ matrix.example }} "$WS" out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.example }}
+          path: out/firmware

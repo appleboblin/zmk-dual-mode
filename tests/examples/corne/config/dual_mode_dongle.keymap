@@ -1,0 +1,2 @@
+/* The dongle runs the Corne's keymap. */
+#include "corne.keymap"

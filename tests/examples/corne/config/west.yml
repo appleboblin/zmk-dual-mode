@@ -1,0 +1,20 @@
+# Example config for CI (PLAN 6.9). zmk-dual-mode itself is not listed:
+# the workflow passes this checkout as an extra module. In your own config,
+# add it as a project (see the README).
+manifest:
+  remotes:
+    - name: zmkfirmware
+      url-base: https://github.com/zmkfirmware
+    - name: appleboblin
+      url-base: https://github.com/appleboblin
+  projects:
+    - name: zmk
+      remote: zmkfirmware
+      revision: 4de313367288aad5aeaa1243890e40dc813f7008 # main @ 2026-11-14
+      import: app/west.yml
+    - name: zmk-multi-dongle
+      # Lets the right half bond with both the left half and the dongle.
+      remote: appleboblin
+      revision: 2795890071767f8e6f3a0ebdc51dac33e5a6c903
+  self:
+    path: config

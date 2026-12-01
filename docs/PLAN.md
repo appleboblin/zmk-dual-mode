@@ -2,13 +2,13 @@
 
 Read `SPEC.md` first. Section numbers (§) refer to it. Task numbers continue zmk-config `docs/dual-mode/PLAN.md` Phase 6, where 6.1–6.7 and 6.10 are recorded.
 
-## Status (Nov 30, 2026)
+## Status (Dec 1, 2026)
 
 | Stage | What | Status |
 | --- | --- | --- |
 | 1 | Move the code here unchanged (6.1–6.3) | done; every image unchanged |
 | 2 | Make it generic (6.4–6.7): dongle shield, per-board layouts, stub and packer per board, `switching-positions` | done; the owner's images unchanged, non-split keyboards build-tested |
-| 3 | For other people: README (6.8), CI (6.9), docs moved here (6.10) | 6.10 done Nov 30 |
+| 3 | For other people: README (6.8), CI (6.9), docs moved here (6.10) | 6.9 done Dec 1, 6.10 done Nov 30 |
 
 ## Rules for agents
 
@@ -26,6 +26,8 @@ Read `SPEC.md` first. Section numbers (§) refer to it. Task numbers continue zm
 | --- | --- | --- |
 | 6.8 | README: what it does, supported boards and bootloader, adding it to a config (`west.yml`, `build.yaml` with both images and the dongle, `dual_mode_dongle.overlay`/`.keymap`/`.conf`, the `zmk,dual-mode` node, `&dual_mode`), packing (`build_stub.sh`, `pack.py`), flashing order, the power-on override, recovery, adding a board. **Propose the outline first** | — |
 | 6.9 | CI here: host tests, the stub for each board, and example builds of a split and a non-split keyboard (both images + dongle, then packed). **Propose the example keyboards and where their configs live** | Green on `main` |
+
+6.9 (Dec 1, owner's choice): Corne on nice!nano (split, with `zmk-multi-dongle` on the right half) and Hummingbird on XIAO nRF52840 (not split), each in `tests/examples/<name>/` (`build.yaml` + `config/`). `.github/workflows/ci.yml` runs the host tests, then `tests/build_example.sh` per example: every image in its `build.yaml`, the stub for its board, and the packed pair, uploaded as one artifact per example. Built locally first in zmk-config's workspace: Corne standalone 231,800 B of 400 KiB, peripheral 191,504 of 352 KiB; Hummingbird standalone 205,080 of 396 KiB, peripheral 197,008 of 352 KiB; stub 476 B for both boards. Its own workflow instead of ZMK's `build-user-config`, which can't take a nested `config_path` and can't pack.
 
 ## Later (each needs owner approval first)
 
