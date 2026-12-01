@@ -28,7 +28,7 @@ For the module (Nov 30):
 | M1 | New repo `appleboblin/zmk-dual-mode` holds all of dual-mode: the `dual-mode` code (C4), the dongle shield (C1), the flash-layout shields (C2), the boot stub (C3) and the packer (C5). zmk-config keeps the keymap, the `.conf` files, `build.yaml` and the `west.yml` pins. |
 | M2 | Move first, unchanged (stage 1), then make it generic (stage 2). Stage 1 must not change any image, so any later difference comes from stage 2. |
 | M3 | Switching half, first version: nRF52840 boards with the Adafruit nRF52 UF2 bootloader. Since 6.11 one layout serves every such board (M7). MCUboot and other chips later. Dongle mode alone (halves + dongle, no switching) works on any ZMK board with BLE. |
-| M4 | Names in code stay `dual_mode` (`&dual_mode`, `CONFIG_ZMK_DUAL_MODE*`, `<dual_mode/…>` headers), so keymaps and nice-view-custom need no change. |
+| M4 | Names in code stay `dual_mode` (`&dual_mode`, `CONFIG_ZMK_DUAL_MODE*`, `<dual_mode/…>` headers), so keymaps and nice-view-custom (now nice-view-art) need no change. |
 | M5 | Non-split keyboards too (owner, Nov 30): in dongle mode the keyboard is the dongle's one peripheral; in standalone mode it is a normal keyboard with no split. The part that switches is "the switching part": a split keyboard's half, or the whole non-split keyboard. Build-tested only (the owner has no non-split keyboard); the module's CI builds a non-split example (PLAN 6.9). |
 | M6 | Shield names start with `dual_mode_`. The dongle is `dual_mode_dongle` (owner, Nov 30); it defaults to 2 peripherals, sleep off and battery fetching on, all overridable in the user's `dual_mode_dongle.conf`. A non-split config sets 1 peripheral. |
 
@@ -138,7 +138,7 @@ Built into: left central image, left peripheral image, dongle, right half. All f
 - Works in both images because the left half generates its own position events in either role (`physical_layouts.c` raises them on every role). Do not read the kscan directly.
 - In the peripheral image the press may also be forwarded to the dongle and typed. Acceptable; if the agent can consume it for that position during the window without fighting the split listener's ordering, propose how first.
 
-**Display** (nice-view-custom): no change required in Option A — each image already renders its role's widgets. Optional later: show `DONGLE` / `STANDALONE`.
+**Display** (nice-view-art): no change required in Option A — each image already renders its role's widgets. Optional later: show `DONGLE` / `STANDALONE`.
 
 Since PLAN 6.5–6.7: which image is being built comes from the shields (`ZMK_DUAL_MODE_STANDALONE_IMAGE` / `ZMK_DUAL_MODE_PERIPHERAL_IMAGE`), not from the split role, and the override-key check uses the node's optional `switching-positions` list instead of the Corne's left half.
 
@@ -151,7 +151,7 @@ Since PLAN 6.5–6.7: which image is being built comes from the shields (`ZMK_DU
 
 ## 8. Layer relay and dongle detection
 
-The dongle-mode image has no keymap state of its own, so the dongle sends it the active layer. This is the generic half of zmk-config SPEC §5.10 (C7a); the nice!view drawing (C7b) is in nice-view-custom, which reads `<dual_mode/layer.h>` from this module when its `NICE_VIEW_CUSTOM_PERIPHERAL_DONGLE` option is on.
+The dongle-mode image has no keymap state of its own, so the dongle sends it the active layer. This is the generic half of zmk-config SPEC §5.10 (C7a); the nice!view drawing (C7b) is in nice-view-art, which reads `<dual_mode/layer.h>` from this module when its `NICE_VIEW_ART_PERIPHERAL_DONGLE` option is on.
 
 Constraint: in dongle mode the keymap runs on the dongle. ZMK's layer event and `keymap.c` are central-only, and the split protocol has no layer message (central commands: poll, invoke behavior, physical layout, HID indicators). So the layer must be sent explicitly.
 
@@ -159,7 +159,7 @@ Constraint: in dongle mode the keymap runs on the dongle. ZMK's layer event and 
 - Hidden behavior node `dm_layer` (`zmk,behavior-dual-mode-layer`, one param = layer index), defined in `dual_mode.dtsi` so every image has it. Not bound to any key.
 - Dongle (`CONFIG_ZMK_DUAL_MODE_LAYER_RELAY`, default y on the split central without the store): a `zmk_layer_state_changed` listener calls `zmk_split_central_invoke_behavior()` with `&dm_layer <zmk_keymap_highest_layer_active()>` for every peripheral slot. It sends again when a peripheral connects (`zmk_split_peripheral_status_changed`), so a reconnecting left half gets the current layer. Slots that aren't connected return an error, which is ignored. No left/right slot mapping needed.
 - Peripherals: the `dm_layer` driver raises a new event `dual_mode_layer_changed { uint8_t layer; }` only when `CONFIG_ZMK_DUAL_MODE_LAYER_DISPLAY=y`. Set in `corne_left_dual_peripheral.conf` and, since Nov 28 (branch `dual-mode/right-dongle-indicator`), in `corne_right.conf`.
-- Dongle detection: only a dongle sends layers (the standalone left central has the store, so the relay is off), so "a layer arrived on this connection" means "connected to a dongle". On disconnect from its central (`BT_CONN_CB` `disconnected`, role peripheral) the half resets the layer to `DUAL_MODE_LAYER_UNKNOWN` and raises the event. nice-view-custom draws the dongle icon only while the layer is known, otherwise the BT rune (nice-view-custom `2985f45`). So the right half shows the BT rune on the left central and the dongle icon + layer on a dongle. After connecting, the dongle's first layer arrives about 3 s later (`RECONNECT_DELAY_MS`), and until then the screen shows the BT rune.
+- Dongle detection: only a dongle sends layers (the standalone left central has the store, so the relay is off), so "a layer arrived on this connection" means "connected to a dongle". On disconnect from its central (`BT_CONN_CB` `disconnected`, role peripheral) the half resets the layer to `DUAL_MODE_LAYER_UNKNOWN` and raises the event. nice-view-art draws the dongle icon only while the layer is known, otherwise the BT rune (nice-view-art `2985f45`). So the right half shows the BT rune on the left central and the dongle icon + layer on a dongle. After connecting, the dongle's first layer arrives about 3 s later (`RECONNECT_DELAY_MS`), and until then the screen shows the BT rune.
 - Cost: one small BLE write per layer change.
 
 ## 9. Bootloader requirement (found on hardware Nov 28)
@@ -211,7 +211,7 @@ Goal: dual-mode as a ZMK module anyone can add to their own config, for any spli
 | M1 | New repo `appleboblin/zmk-dual-mode` holds all of dual-mode: the `dual-mode` code (C4), the dongle shield (C1), the flash-layout shields (C2), the boot stub (C3) and the packer (C5). zmk-config keeps the keymap, the `.conf` files, `build.yaml` and the `west.yml` pins. |
 | M2 | Move first, unchanged (stage 1), then make it generic (stage 2). Stage 1 must not change any image, so any later difference comes from stage 2. |
 | M3 | Switching half, first version: nRF52840 boards with the Adafruit nRF52 UF2 bootloader. Since 6.11 one layout serves every such board (M7). MCUboot and other chips later. Dongle mode alone (halves + dongle, no switching) works on any ZMK board with BLE. |
-| M4 | Names in code stay `dual_mode` (`&dual_mode`, `CONFIG_ZMK_DUAL_MODE*`, `<dual_mode/…>` headers), so keymaps and nice-view-custom need no change. |
+| M4 | Names in code stay `dual_mode` (`&dual_mode`, `CONFIG_ZMK_DUAL_MODE*`, `<dual_mode/…>` headers), so keymaps and nice-view-custom (now nice-view-art) need no change. |
 | M5 | Non-split keyboards too (owner, Nov 30): in dongle mode the keyboard is the dongle's one peripheral; in standalone mode it is a normal keyboard with no split. The part that switches is "the switching part": a split keyboard's half, or the whole non-split keyboard. Build-tested only (the owner has no non-split keyboard); the module's CI builds a non-split example (PLAN 6.9). |
 | M6 | Shield names start with `dual_mode_`. The dongle is `dual_mode_dongle` (owner, Nov 30); it defaults to 2 peripherals, sleep off and battery fetching on, all overridable in the user's `dual_mode_dongle.conf`. A non-split config sets 1 peripheral. |
 

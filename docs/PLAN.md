@@ -43,4 +43,4 @@ Read `SPEC.md` first. Section numbers (§) refer to it. Task numbers continue zm
 
 - Moving room between the two images (e.g. a smaller dongle-mode image for a bigger standalone one), if someone runs out of space. Dongle-mode images are often much smaller (the examples: about 195 KB of 352 KiB).
 - MCUboot boards, other chips.
-- Show the mode on screens other than nice-view-custom.
+- Show the mode on screens other than nice-view-art.
