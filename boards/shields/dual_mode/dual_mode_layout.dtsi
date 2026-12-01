@@ -1,31 +1,28 @@
 /*
- * Dual-mode flash layout for the Seeed XIAO nRF52840 (SPEC §5.2). The addresses are in
- * include/dual_mode/layouts/xiao_ble.h, which the boot stub and the packer
- * read too. Shared by both images: dual_mode_standalone.overlay and
- * dual_mode_peripheral.overlay pick their own code and settings partitions.
+ * Dual-mode flash layout (SPEC §3), the same on every board. The addresses
+ * are in include/dual_mode/layout.h, which the boot stub and the packer read
+ * too. Included by both images' overlays, which pick their own code and
+ * settings partitions.
  *
- *   sd / reserved area      MBR + SoftDevice (stock)
- *   stub_partition          boot stub
- *   dual_mode_partition     mode record (§5.4)
+ *   sd / reserved area      MBR + SoftDevice (the board's)
+ *   (no partition)          boot stub, from the board's app start to 0x28000
+ *   dual_mode_partition     mode record (§5)
  *   central_partition       standalone image
  *   peripheral_partition    dongle-mode image
  *   peripheral_storage_partition  dongle-mode image settings
- *   storage_partition       standalone image settings (stock)
- *   boot_partition          bootloader (stock)
+ *   storage_partition       standalone image settings (the board's)
+ *   boot_partition          bootloader (the board's)
  *
  * The node names (partition@...) must match the addresses in the header;
  * scripts/pack.py checks them.
  */
 
-#include <dual_mode/layouts/xiao_ble.h>
+#include <dual_mode/layout.h>
 
 /delete-node/ &code_partition;
 
 &flash0 {
     partitions {
-        stub_partition: partition@27000 {
-            reg = <DM_STUB_BASE DM_STUB_SIZE>;
-        };
         dual_mode_partition: partition@28000 {
             reg = <DM_MODE_BASE DM_MODE_SIZE>;
         };

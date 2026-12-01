@@ -22,14 +22,17 @@ The design, the flash layout and the reasoning are in [`docs/SPEC.md`](docs/SPEC
 
 ## Supported boards
 
-The part that switches needs an nRF52840 with the **Adafruit nRF52 UF2 bootloader 0.7.0 or newer** (older versions can't write the upper part of flash; see below). Layouts ship for:
+The part that switches needs an nRF52840 with the **Adafruit nRF52 UF2 bootloader 0.7.0 or newer** (older versions can't write the upper part of flash; see below). One flash layout serves every such board. The only thing that differs is the board's **app start**, where the bootloader starts the firmware; the stub and the packer need it, and know these boards by name:
 
-| Board | ZMK board | Layout name |
+| Board | ZMK board | App start |
 | --- | --- | --- |
-| nice!nano v2 | `nice_nano//zmk` | `nice_nano` |
-| Seeed XIAO nRF52840 | `xiao_ble//zmk` | `xiao_ble` |
+| nice!nano v2 and its clones (SuperMini, Pro Micro nRF52840) | `nice_nano//zmk` | `0x26000` |
+| nRFMicro, Puchi-BLE, BlueMicro840, Mikoto, nRF52840 M.2 | `nrfmicro`, `puchi_ble`, `bluemicro840`, `mikoto`, `nrf52840_m2` | `0x26000` |
+| Seeed XIAO nRF52840 | `xiao_ble//zmk` | `0x27000` |
 
-Each image gets roughly 400 KiB (standalone) and 352 KiB (dongle mode); the build fails if one doesn't fit. Another board with the same bootloader needs a layout header and an overlay ([Adding a board](#adding-a-board)).
+Any other nRF52840 board with this bootloader works too: pass its app start instead of the name ([Other boards](#other-boards)).
+
+Each image gets 396 KiB (standalone) and 352 KiB (dongle mode); the build fails if one doesn't fit.
 
 The dongle and, on a split keyboard, the other half run normal ZMK images and can be any board.
 
@@ -191,14 +194,22 @@ Hold the override key while powering on the switching part (or within 2 s of it)
 | `CONFIG_ZMK_DUAL_MODE_LAYER_RELAY` | `y` on the dongle | send the active layer to the peripherals on every change |
 | `CONFIG_ZMK_DUAL_MODE_LAYER_DISPLAY` | `n` | on a peripheral: receive the dongle's active layer, for a screen that shows it (e.g. nice-view-custom) |
 
-## Adding a board
+## Other boards
 
-A board needs the Adafruit UF2 bootloader. Two files:
+Any nRF52840 board with the Adafruit UF2 bootloader works without changes here, as long as its ZMK devicetree has a `code_partition` and a `storage_partition` at `0xEC000` (all such boards in ZMK do). Find its app start, the first number in `code_partition`'s `reg` in the board's `.dts` (e.g. `reg = <0x00026000 0x000c6000>` → `0x26000`), and pass it in place of the board name:
 
-1. `include/dual_mode/layouts/<board>.h`: the flash addresses (stub, mode page, both images, both settings areas, RAM, the bootloader's UF2 write limit). Copy `nice_nano.h`; the stub must start where the bootloader jumps to (the end of the SoftDevice area), and every area is a multiple of 4 KiB. This header is the only place the addresses are written.
-2. `boards/shields/dual_mode/boards/<board>_<soc>_<variant>.overlay` (e.g. `nice_nano_nrf52840_zmk.overlay`) that includes the header. Copy an existing one.
+```sh
+zmk-dual-mode/scripts/build_stub.sh <toolchain prefix> zmk-dual-mode build/stub 0x26000
+python3 zmk-dual-mode/scripts/pack.py --app-start 0x26000 --name … (the rest as above)
+```
 
-Then build with `--board <board>` for the stub and the packer; the packer checks the overlay's partitions against the header. A pull request with a new board is welcome.
+A wrong address doesn't damage anything, but the board won't start (or the copy never finishes); double-tap reset and flash a file packed with the right one. The packer refuses a stub built for a different address than the one it's given. A pull request adding the board to `scripts/boards.txt` is welcome.
+
+Boards that start at `0x1000` (MCUboot, or no SoftDevice) aren't supported.
+
+### Moving from an older version
+
+Before December 2026 the nice!nano layout sat 4 KiB lower. After updating the module, flash `<name>_init.uf2` once (not the update file) and pair the switching part again; the XIAO layout didn't change.
 
 ## Credits and licence
 

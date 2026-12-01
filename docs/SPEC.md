@@ -6,7 +6,7 @@ Moved here from zmk-config `docs/dual-mode/SPEC.md` (PLAN 6.10, Nov 30 2026). Th
 
 - **What it does:** one key, `&dual_mode`, switches a keyboard between **standalone** (the keyboard talks to the computer over Bluetooth or USB) and **dongle mode** (a dongle runs the keymap and talks to the computer over USB), without reflashing.
 - **How:** the part that switches (a split keyboard's half, or a whole non-split keyboard) holds two ZMK firmwares plus a small boot stub that picks one at power-on from a saved mode, after checking the chosen firmware's CRC. The packer (`scripts/pack.py`) builds its two UF2 files.
-- **Works with:** any split or non-split ZMK keyboard. The dongle can be any ZMK board with BLE. The switching part needs an nRF52840 with the Adafruit UF2 bootloader ≥ 0.7.0 and a layout in this module (nice!nano and XIAO nRF52840 so far, §2).
+- **Works with:** any split or non-split ZMK keyboard. The dongle can be any ZMK board with BLE. The switching part needs an nRF52840 with the Adafruit UF2 bootloader ≥ 0.7.0 (§3; the packer knows the app start of nice!nano, XIAO nRF52840 and other common boards by name, `scripts/boards.txt`).
 - **Tested on hardware:** a Corne with nice!nano halves and a nice!nano dongle (owner, Nov 28). Non-split keyboards and a XIAO as the switching part are build-tested only.
 
 ## 1. Decisions
@@ -27,10 +27,12 @@ For the module (Nov 30):
 | --- | --- |
 | M1 | New repo `appleboblin/zmk-dual-mode` holds all of dual-mode: the `dual-mode` code (C4), the dongle shield (C1), the flash-layout shields (C2), the boot stub (C3) and the packer (C5). zmk-config keeps the keymap, the `.conf` files, `build.yaml` and the `west.yml` pins. |
 | M2 | Move first, unchanged (stage 1), then make it generic (stage 2). Stage 1 must not change any image, so any later difference comes from stage 2. |
-| M3 | Switching half, first version: nRF52840 boards with the Adafruit nRF52 UF2 bootloader. Layouts ship for `nice_nano` and `xiao_ble`, with docs for adding a board. MCUboot and other chips later. Dongle mode alone (halves + dongle, no switching) works on any ZMK board with BLE. |
+| M3 | Switching half, first version: nRF52840 boards with the Adafruit nRF52 UF2 bootloader. Since 6.11 one layout serves every such board (M7). MCUboot and other chips later. Dongle mode alone (halves + dongle, no switching) works on any ZMK board with BLE. |
 | M4 | Names in code stay `dual_mode` (`&dual_mode`, `CONFIG_ZMK_DUAL_MODE*`, `<dual_mode/…>` headers), so keymaps and nice-view-custom need no change. |
 | M5 | Non-split keyboards too (owner, Nov 30): in dongle mode the keyboard is the dongle's one peripheral; in standalone mode it is a normal keyboard with no split. The part that switches is "the switching part": a split keyboard's half, or the whole non-split keyboard. Build-tested only (the owner has no non-split keyboard); the module's CI builds a non-split example (PLAN 6.9). |
 | M6 | Shield names start with `dual_mode_`. The dongle is `dual_mode_dongle` (owner, Nov 30); it defaults to 2 peripherals, sleep off and battery fetching on, all overridable in the user's `dual_mode_dongle.conf`. A non-split config sets 1 peripheral. |
+
+| M7 | One shared flash layout for every board (owner, Dec 1, PLAN 6.11): everything at or above `0x28000`, the stub from the board's app start up to it. Replaces the per-board layouts of 6.6, so any Adafruit-bootloader nRF52840 board works without a module change. Costs the nice!nano 4 KiB of standalone image (400 → 396 KiB) and a one-time init flash and re-pair. No per-board override: it could only win back those 4 KiB. |
 
 Non-goals: runtime-configurable override key, ZMK Studio, mode-aware `&bt` keys, automatic dongle detection, patches to `zmk/` or `zephyr/`.
 
@@ -39,46 +41,46 @@ Non-goals: runtime-configurable override key, ZMK Studio, mode-aware `&bt` keys,
 | Piece | Where | Runs on |
 | --- | --- | --- |
 | Dongle shield `dual_mode_dongle` | `boards/shields/dual_mode_dongle/` | the dongle |
-| Switching-part shields `dual_mode_standalone`, `dual_mode_peripheral` | `boards/shields/dual_mode/`, one layout per board in `boards/` | the switching part (one shield per image) |
-| Board layouts | `include/dual_mode/layouts/<board>.h` (`nice_nano.h`, `xiao_ble.h`): the only place the addresses are written; the layout overlay, the stub and the packer read it | — |
+| Switching-part shields `dual_mode_standalone`, `dual_mode_peripheral` | `boards/shields/dual_mode/`, with the shared layout `dual_mode_layout.dtsi` | the switching part (one shield per image) |
+| Flash layout | `include/dual_mode/layout.h`: the only place the addresses are written; the layout devicetree, the stub and the packer read it. The board's app start, which only the stub and packer need, comes from `scripts/boards.txt` or is passed by hand | — |
 | Firmware code: mode store, `&dual_mode`, power-on override, layer relay, hand-off | `src/`, `include/dual_mode/`, `dts/` | every image that compiles the keymap |
 | Boot stub | `stub/`, built by `scripts/build_stub.sh <…> <board>` | the switching part |
 | Packer | `scripts/pack.py --board <board> --name <name>` | the computer |
 
-Adding a board: a header in `include/dual_mode/layouts/`, and `boards/shields/dual_mode/boards/<board>_<soc>_<variant>.overlay` that includes it (copy `nice_nano_nrf52840_zmk.overlay`). The packer checks the overlay's `partition@` node names against the header.
+Adding a board: nothing in the module, if it is an nRF52840 with the Adafruit UF2 bootloader whose devicetree has `code_partition` and `storage_partition` (`0xEC000`). Its app start (the start of `code_partition`) goes to `build_stub.sh` and `pack.py --app-start`, or as one line in `scripts/boards.txt`. The packer checks `dual_mode_layout.dtsi`'s `partition@` node names against the header.
 
 "Central image" and "peripheral image" below mean the standalone and dongle-mode images. On a split keyboard the standalone image is the split central; on a non-split keyboard it has no split at all.
 
-## 3. Flash layout (nRF52840, 4 KiB pages; nice!nano shown)
+## 3. Flash layout (nRF52840, 4 KiB pages; the same on every board)
 
-App area available under the Adafruit UF2 bootloader: `0x26000–0xEC000` (792 KiB). Bootloader jumps to `0x26000`.
+App area under the Adafruit UF2 bootloader: from the board's app start to `0xEC000`. The app start is where the SoftDevice ends and the bootloader jumps: `0x26000` with S140 v6 (nice!nano, nRFMicro, Puchi-BLE, BlueMicro840, Mikoto, …), `0x27000` with S140 v7 (XIAO nRF52840). Everything but the stub sits at or above `0x28000`, so one layout fits both (M7, PLAN 6.11).
 
 | Region | Start | End (excl.) | Size | Contents |
 | --- | --- | --- | --- | --- |
-| stub | `0x26000` | `0x27000` | 4 KiB | C3 boot stub |
-| mode | `0x27000` | `0x28000` | 4 KiB | mode record (§5.4) |
-| central image | `0x28000` | `0x8C000` | 400 KiB | ZMK `corne_left` central |
+| stub | app start | `0x28000` | 8 KiB (`0x26000`) / 4 KiB (`0x27000`) | C3 boot stub; manifest in the last 32 B (`0x27FE0`) |
+| mode | `0x28000` | `0x29000` | 4 KiB | mode record (§5.4) |
+| central image | `0x29000` | `0x8C000` | 396 KiB | ZMK `corne_left` central |
 | peripheral image | `0x8C000` | `0xE4000` | 352 KiB | ZMK `corne_left` peripheral |
 | peripheral settings | `0xE4000` | `0xEC000` | 32 KiB | NVS for peripheral image |
 | central settings | `0xEC000` | `0xF4000` | 32 KiB | existing `storage_partition` |
 | bootloader | `0xF4000` | — | — | untouched |
 
-Headroom from Nov 28 builds: central 386,376 B in 409,600 (23 KiB free); peripheral 332,352 B in 360,448 (27 KiB free). Build must fail if an image exceeds its partition (Zephyr linker does this when `zephyr,code-partition` is set).
+Headroom of the owner's Corne (Dec 1): central 386,916 B in 405,504 (18 KiB free); peripheral 336,084 B in 360,448 (24 KiB free). Build must fail if an image exceeds its partition (Zephyr linker does this when `zephyr,code-partition` is set).
 
 Each image overlay must:
-- Redefine `partitions` with the regions above.
+- Include `dual_mode_layout.dtsi`, which deletes the board's `code_partition` and adds the regions above (the stub area gets no partition: its start differs by board, and no image uses it).
 - Set `chosen { zephyr,code-partition = <its image>; zephyr,settings-partition = <its settings>; }`.
 - Declare the `mode` partition with a node label `dual_mode_partition` so C4 can open it via `FIXED_PARTITION_ID(dual_mode_partition)`.
 - Keep `CONFIG_USE_DT_CODE_PARTITION=y` (already set by board) so `CONFIG_FLASH_LOAD_OFFSET` follows the partition.
 
 Separate settings partitions mean BT bonds are per-role: central image stores host + right-half bonds; peripheral image stores the dongle bond. This is intended.
 
-The XIAO nRF52840 uses the same layout 4 KiB later (stub `0x27000`, mode `0x28000`, central image `0x29000`, 396 KiB), because its SoftDevice area ends at `0x27000` (`include/dual_mode/layouts/xiao_ble.h`). The numbers in the table are the nice!nano's; the headroom figures are the owner's Corne.
+Until 6.11 the nice!nano had its own layout 4 KiB lower (stub `0x26000`, mode `0x27000`, central image `0x28000`, 400 KiB) and the XIAO had today's. Moving a switching part from that layout needs one flash of the init file (the mode page moved), which clears its bonds.
 
 ## 4. Boot stub
 
-- Bare-metal, no Zephyr. Linked at `0x26000`, ≤ 4 KiB.
-- Behavior: read mode record at `0x27000`. `DONGLE` → target `0x8C000`; anything else (erased, invalid, `STANDALONE`) → target `0x28000`.
+- Bare-metal, no Zephyr. Linked at the board's app start (`build_stub.sh` passes it), ≤ the stub area minus the 32-byte manifest.
+- Behavior: read mode record at `0x28000`. `DONGLE` → target `0x8C000`; anything else (erased, invalid, `STANDALONE`) → target `0x29000`.
 - Jump: load MSP from `target[0]`, set `SCB->VTOR = target`, branch to `target[1]`. Zephyr also sets VTOR itself in `prep_c.c`; setting it in the stub is harmless and needed for early faults.
 - Must not touch `GPREGRET` (bootloader uses it for DFU entry) and must not write flash.
 - Validate target (same rules as the bootloader's own check): MSP `target[0]` must satisfy `0x20000000 <= msp <= 0x20040000` (upper bound inclusive: the stack starts one past RAM end) and be 4-byte aligned; reset vector `target[1]` must have the Thumb bit set and `(target[1] & ~1)` must lie inside the target partition. On failure, fall back to central; if central also fails, spin (the bootloader stays reachable by double-tap reset).
@@ -93,7 +95,7 @@ The XIAO nRF52840 uses the same layout 4 KiB later (stub `0x27000`, mode `0x2800
   - `corne_left_dual.uf2` (**update**): no blocks for the mode page or either settings partition, so reflashing keeps the current mode and both roles' bonds.
   - `corne_left_dual_init.uf2` (**first install / reset**): additionally writes an INIT record (`magic`, `mode = 0x54494E49` "INIT") over the mode page. The stub boots the central image for it; the central image erases both settings partitions at `POST_KERNEL` (before `settings_load()`) and writes STANDALONE (`src/first_install.c`). The settings partitions can't be erased by UF2: they sit above the bootloader's `0xEA000` limit (§6.1). A corrupted or erased record only means STANDALONE, never a wipe.
 - Verified in the Adafruit bootloader source (`0ee8343`): UF2 writes are read-modify-write per 4 KiB page, untouched pages are preserved, and `0xFF` blocks leave a page erased. UF2 installs store `bank_0_crc = 0`, so the bootloader does no CRC check and runtime writes to the mode page cannot invalidate the app.
-- The stock `settings_reset` image does **not** work for this layout: it is linked at `0x26000` (overwriting the stub) and clears only `0xEC000`. Use `corne_left_dual_init.uf2` instead.
+- The stock `settings_reset` image does **not** work for this layout: it is linked at the app start (overwriting the stub) and clears only `0xEC000`. Use `corne_left_dual_init.uf2` instead.
 
 The file names above are zmk-config's (`pack.py --name corne_left_dual`); the packer writes `<name>.uf2` and `<name>_init.uf2`.
 
@@ -205,7 +207,7 @@ Goal: dual-mode as a ZMK module anyone can add to their own config, for any spli
 | --- | --- |
 | M1 | New repo `appleboblin/zmk-dual-mode` holds all of dual-mode: the `dual-mode` code (C4), the dongle shield (C1), the flash-layout shields (C2), the boot stub (C3) and the packer (C5). zmk-config keeps the keymap, the `.conf` files, `build.yaml` and the `west.yml` pins. |
 | M2 | Move first, unchanged (stage 1), then make it generic (stage 2). Stage 1 must not change any image, so any later difference comes from stage 2. |
-| M3 | Switching half, first version: nRF52840 boards with the Adafruit nRF52 UF2 bootloader. Layouts ship for `nice_nano` and `xiao_ble`, with docs for adding a board. MCUboot and other chips later. Dongle mode alone (halves + dongle, no switching) works on any ZMK board with BLE. |
+| M3 | Switching half, first version: nRF52840 boards with the Adafruit nRF52 UF2 bootloader. Since 6.11 one layout serves every such board (M7). MCUboot and other chips later. Dongle mode alone (halves + dongle, no switching) works on any ZMK board with BLE. |
 | M4 | Names in code stay `dual_mode` (`&dual_mode`, `CONFIG_ZMK_DUAL_MODE*`, `<dual_mode/…>` headers), so keymaps and nice-view-custom need no change. |
 | M5 | Non-split keyboards too (owner, Nov 30): in dongle mode the keyboard is the dongle's one peripheral; in standalone mode it is a normal keyboard with no split. The part that switches is "the switching part": a split keyboard's half, or the whole non-split keyboard. Build-tested only (the owner has no non-split keyboard); the module's CI builds a non-split example (PLAN 6.9). |
 | M6 | Shield names start with `dual_mode_`. The dongle is `dual_mode_dongle` (owner, Nov 30); it defaults to 2 peripherals, sleep off and battery fetching on, all overridable in the user's `dual_mode_dongle.conf`. A non-split config sets 1 peripheral. |

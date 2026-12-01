@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack the switching part of a dual-mode keyboard into UF2s (PLAN 3.7, 6.6; SPEC §5.2, §5.4).
+"""Pack the switching part of a dual-mode keyboard into UF2s (PLAN 3.7, 6.6, 6.11; SPEC §3, §5).
 
 Merges the boot stub, the standalone (central) image and the dongle-mode
 (peripheral) image into one image, then writes two UF2s (same encoding as
@@ -11,9 +11,10 @@ Zephyr's uf2conv.py), named after --name:
                    the mode page; the standalone image then wipes both
                    settings partitions at boot (first_install.c)
 
-The addresses come from include/dual_mode/layouts/<board>.h (--board), the
-same header the board's layout overlay and the stub use. The packer also
-checks that overlay's partition@ node names against the header.
+The addresses come from include/dual_mode/layout.h, the same header the
+layout devicetree and the stub use, plus the board's app start (--board, from
+scripts/boards.txt, or --app-start), where the stub goes. The packer also
+checks the devicetree's partition@ node names against the header.
 
 The UF2 bootloader only accepts blocks below DM_UF2_WRITE_END (0xEA000 for
 bootloader >= 0.7.0 on nRF52840); a block above it is dropped and the whole
@@ -41,12 +42,15 @@ UF2_BLOCK = 512
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# (name, start, end exclusive), set from the board's layout header by
-# use_layout(): STUB, MODE, CENTRAL, PERIPHERAL, PERIPHERAL_SETTINGS,
+# (name, start, end exclusive), set from the layout header and the app start
+# by use_layout(): STUB, MODE, CENTRAL, PERIPHERAL, PERIPHERAL_SETTINGS,
 # CENTRAL_SETTINGS, PRESERVED (regions the update file must not touch),
-# UF2_WRITE_END and MANIFEST_ADDR (last 32 bytes of the stub partition,
+# UF2_WRITE_END and MANIFEST_ADDR (last 32 bytes of the stub area,
 # stub/manifest.h).
-REGIONS = [("STUB", "stub"), ("MODE", "mode"), ("CENTRAL", "central"), ("PERIPHERAL", "peripheral"),
+HEADER = ROOT / "include" / "dual_mode" / "layout.h"
+LAYOUT_DTSI = ROOT / "boards" / "shields" / "dual_mode" / "dual_mode_layout.dtsi"
+BOARDS = ROOT / "scripts" / "boards.txt"
+REGIONS = [("MODE", "mode"), ("CENTRAL", "central"), ("PERIPHERAL", "peripheral"),
            ("PERIPHERAL_SETTINGS", "peripheral settings"), ("CENTRAL_SETTINGS", "central settings")]
 
 MANIFEST_MAGIC = 0x464D4D44  # "DMMF"
@@ -61,37 +65,47 @@ def fail(msg):
     sys.exit(f"pack: error: {msg}")
 
 
-def use_layout(board):
-    """Read include/dual_mode/layouts/<board>.h into the region globals."""
-    header = ROOT / "include" / "dual_mode" / "layouts" / f"{board}.h"
-    if not header.is_file():
-        fail(f"no dual-mode layout for board '{board}': {header}")
+def app_start(board, address):
+    """The board's app start: --app-start, or --board looked up in scripts/boards.txt."""
+    if address is not None:
+        return int(address, 0)
+    for line in BOARDS.read_text().splitlines():
+        fields = line.split("#")[0].split()
+        if fields and fields[0] == board:
+            return int(fields[1], 0)
+    fail(f"board '{board}' isn't in {BOARDS.name}: pass --app-start with its app start "
+         f"(the start of code_partition in the board's devicetree, e.g. 0x26000)")
+
+
+def use_layout(start):
+    """Read include/dual_mode/layout.h and the app start into the region globals."""
     defs = {k: int(v, 0) for k, v in re.findall(r"^#define (DM_\w+) (0x[0-9A-Fa-f]+|\d+)\s*$",
-                                                 header.read_text(), re.M)}
+                                                 HEADER.read_text(), re.M)}
+    stub_end = defs["DM_STUB_END"]
+    if start % 0x1000 or not 0x1000 <= start <= stub_end - 0x1000:
+        fail(f"app start {start:#x}: must be a multiple of 0x1000 below {stub_end - 0x1000:#x}")
     g = globals()
+    g["STUB"] = ("stub", start, stub_end)
     for key, name in REGIONS:
         try:
             g[key] = (name, defs[f"DM_{key}_BASE"], defs[f"DM_{key}_BASE"] + defs[f"DM_{key}_SIZE"])
         except KeyError as e:
-            fail(f"{header.name}: missing {e.args[0]}")
+            fail(f"{HEADER.name}: missing {e.args[0]}")
     g["PRESERVED"] = [MODE, PERIPHERAL_SETTINGS, CENTRAL_SETTINGS]
     g["UF2_WRITE_END"] = defs["DM_UF2_WRITE_END"]
-    g["MANIFEST_ADDR"] = STUB[2] - 32
-    check_overlays(board, header, defs)
+    g["MANIFEST_ADDR"] = stub_end - 32
+    check_layout_dtsi(defs)
 
 
-def check_overlays(board, header, defs):
-    """The partition@<addr> node names in the board's layout overlay must match the header."""
-    include = f"#include <dual_mode/layouts/{board}.h>"
-    overlays = [p for p in sorted((ROOT / "boards" / "shields" / "dual_mode" / "boards").glob("*.overlay"))
-                if include in p.read_text()]
-    if not overlays:
-        fail(f"no layout overlay in boards/shields/dual_mode/boards/ includes {header.name}")
-    for p in overlays:
-        for addr, key in re.findall(r"partition@([0-9a-f]+) \{\s*reg = <DM_(\w+)_BASE ", p.read_text()):
-            if int(addr, 16) != defs.get(f"DM_{key}_BASE"):
-                fail(f"{p.name}: node partition@{addr} has reg DM_{key}_BASE = "
-                     f"{defs.get(f'DM_{key}_BASE', 0):#x} ({header.name})")
+def check_layout_dtsi(defs):
+    """The partition@<addr> node names in the layout devicetree must match the header."""
+    nodes = re.findall(r"partition@([0-9a-f]+) \{\s*reg = <DM_(\w+)_BASE ", LAYOUT_DTSI.read_text())
+    if not nodes:
+        fail(f"no partitions found in {LAYOUT_DTSI.name}")
+    for addr, key in nodes:
+        if int(addr, 16) != defs.get(f"DM_{key}_BASE"):
+            fail(f"{LAYOUT_DTSI.name}: node partition@{addr} has reg DM_{key}_BASE = "
+                 f"{defs.get(f'DM_{key}_BASE', 0):#x} ({HEADER.name})")
 
 
 def uf2_to_intelhex(path):
@@ -165,7 +179,10 @@ def in_region(addr, region):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--board", required=True, help="layout name, e.g. nice_nano (include/dual_mode/layouts/<board>.h)")
+    where = ap.add_mutually_exclusive_group(required=True)
+    where.add_argument("--board", help="a board in scripts/boards.txt, e.g. nice_nano")
+    where.add_argument("--app-start", help="the board's app start, e.g. 0x26000 (start of code_partition "
+                       "in its devicetree), for a board not in scripts/boards.txt")
     ap.add_argument("--name", required=True, help="output name: writes <name>.uf2 and <name>_init.uf2")
     ap.add_argument("--stub", type=Path, required=True, help="stub .hex")
     ap.add_argument("--central", type=Path, required=True, help="central image .hex or .uf2")
@@ -173,7 +190,7 @@ def main():
     ap.add_argument("--work-dir", type=Path, required=True, help="for the merged .hex files")
     ap.add_argument("--out-dir", type=Path, required=True, help="for the two .uf2 files")
     args = ap.parse_args()
-    use_layout(args.board)
+    use_layout(app_start(args.board, args.app_start))
 
     images = [
         (STUB, *load(args.stub, STUB)),
