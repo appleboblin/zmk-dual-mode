@@ -188,6 +188,29 @@ Hold the override key while powering on the switching part (or within 2 s of it)
 | Firmware doesn't start | double-tap reset always reaches the bootloader; flash `<name>_init.uf2` |
 | Going back to a single firmware | flash the keyboard's normal UF2; it overwrites the stub |
 
+### Checking the saved mode
+
+The saved mode is a 4 KiB flash page used as a log: each switch adds one 8-byte record, and the page is erased only after 512 switches, to spare the flash. You can read the page back from the bootloader without changing anything:
+
+1. Double-tap reset on the switching part. The bootloader drive's `CURRENT.UF2` is a copy of its flash; copy it somewhere (e.g. `before.uf2`), then press reset once to leave the bootloader.
+2. Switch modes a few times with `&dual_mode` (in dongle mode the dongle has to be plugged in), letting it reboot each time.
+3. Copy `CURRENT.UF2` again (`after.uf2`) and read both:
+
+```sh
+python3 zmk-dual-mode/scripts/dump_mode.py before.uf2
+python3 zmk-dual-mode/scripts/dump_mode.py after.uf2
+```
+
+Each switch should add one used slot, alternating between `STANDALONE` and `DONGLE`, and the last one is the current mode. For example, three switches from dongle mode:
+
+```
+slot   0: DMOD DONGLE
+slot   1: DMOD STANDALONE
+slot   2: DMOD DONGLE
+slot   3: DMOD STANDALONE
+4 used slots
+```
+
 ## Options (`.conf`)
 
 | Option | Default | |
