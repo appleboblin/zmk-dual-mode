@@ -45,6 +45,8 @@ Non-goals: runtime-configurable override key, ZMK Studio, mode-aware `&bt` keys,
 | Boot stub | `stub/`, built by `scripts/build_stub.sh <…> <board>` | the switching part |
 | Packer | `scripts/pack.py --board <board> --name <name>` | the computer |
 
+Not in this module but required on a split keyboard: [zmk-multi-dongle](https://github.com/kristijanribaric/zmk-multi-dongle) on the other half (`CONFIG_ZMK_SPLIT_BLE_ANY_CENTRAL=y`, `CONFIG_BT_MAX_PAIRED` ≥ 2). A stock ZMK split peripheral keeps one bond and reconnects only to that central, so without it the other half can't follow the switching half between the standalone central and the dongle. A non-split keyboard has no other half and doesn't need it.
+
 Adding a board: a header in `include/dual_mode/layouts/`, and `boards/shields/dual_mode/boards/<board>_<soc>_<variant>.overlay` that includes it (copy `nice_nano_nrf52840_zmk.overlay`). The packer checks the overlay's `partition@` node names against the header.
 
 "Central image" and "peripheral image" below mean the standalone and dongle-mode images. On a split keyboard the standalone image is the split central; on a non-split keyboard it has no split at all.

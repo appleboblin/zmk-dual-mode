@@ -7,6 +7,8 @@ A ZMK module that switches a keyboard between two modes with one key, without re
 
 It works with split keyboards (one half switches; the other half follows) and with keyboards that aren't split (the whole keyboard switches). The dongle can be any ZMK board with Bluetooth.
 
+**Split keyboards also need [zmk-multi-dongle](https://github.com/kristijanribaric/zmk-multi-dongle)** on the other half, so it can stay paired with both centrals ([below](#the-other-half-split-keyboards)). Keyboards that aren't split don't.
+
 ## How it works
 
 The part that switches (one half of a split keyboard, or a whole non-split keyboard) holds two ordinary ZMK firmwares side by side in flash, plus a small boot stub:
@@ -58,7 +60,7 @@ manifest:
     - name: zmk-dual-mode
       remote: appleboblin
       revision: main   # or a commit
-    # Split keyboards only: lets the other half bond with two centrals
+    # Split keyboards: required, lets the other half bond with two centrals
     - name: zmk-multi-dongle
       remote: appleboblin
       revision: main
@@ -119,14 +121,16 @@ Don't label the node `dual_mode`; that label is the behavior's. Then put `&dual_
 
 ### The other half (split keyboards)
 
-The other half has to bond with two centrals: the switching half in standalone mode, and the dongle in dongle mode. With `zmk-multi-dongle` in `west.yml`, add to `config/corne_right.conf`:
+The other half has to stay paired with two centrals: the switching half in standalone mode, and the dongle in dongle mode. Stock ZMK can't do that: a split peripheral keeps one pairing and reconnects only to that central, so without help the other half would stay with whichever it paired with first, and every mode switch would need `settings_reset` on it and a fresh pairing.
+
+[zmk-multi-dongle](https://github.com/kristijanribaric/zmk-multi-dongle) is **required** for this. With it in `west.yml` (above), add to `config/corne_right.conf`:
 
 ```
 CONFIG_ZMK_SPLIT_BLE_ANY_CENTRAL=y
 CONFIG_BT_MAX_PAIRED=2
 ```
 
-One more for each extra dongle.
+Raise `CONFIG_BT_MAX_PAIRED` by one for each extra dongle. The switching half's dongle-mode image needs neither setting with one dongle; with more, give it `CONFIG_ZMK_SPLIT_BLE_ANY_CENTRAL=y` and `CONFIG_BT_MAX_PAIRED` = the number of dongles.
 
 ## Packing
 
