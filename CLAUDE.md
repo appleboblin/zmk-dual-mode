@@ -1,8 +1,8 @@
 # zmk-dual-mode
 
-A ZMK module that switches a split keyboard between dongle mode (a dongle runs the keymap over USB) and standalone mode (one half is the central, Bluetooth or USB to the computer) with one key, without reflashing.
+A ZMK module that switches a keyboard, split or not, between dongle mode (a dongle runs the keymap over USB) and standalone mode (the keyboard talks to the computer over Bluetooth or USB) with one key, without reflashing.
 
-Until PLAN 6.10 moves them here, the spec and plan live in zmk-config: `docs/dual-mode/SPEC.md` (§11 covers this module) and `docs/dual-mode/PLAN.md` Phase 6 (clone at `~/github/zmk-config`). Follow PLAN's "Rules for agents". Firmware builds from zmk-config (`just build <target>` inside `nix develop`, with `DUAL_MODE_DIR` pointing at this checkout once PLAN 6.3 adds it). Never flash hardware.
+The spec and plan are `docs/SPEC.md` and `docs/PLAN.md`; follow PLAN's "Rules for agents". zmk-config (`~/github/zmk-config`) is the owner's keyboard config and the test bed: firmware builds there (`DUAL_MODE_DIR=<this checkout> just build all` inside `nix develop`), and its `docs/dual-mode/` keeps the Corne-specific notes and the history up to PLAN 6.7. Never flash hardware.
 
 ## Git workflow
 
