@@ -1,0 +1,28 @@
+# Dongle: a central with no keys of its own, USB to the computer
+# (zmk-config docs/dual-mode/SPEC.md §5.6, §11.2). Every default here can be
+# overridden in the user's dual_mode_dongle.conf.
+
+if SHIELD_DUAL_MODE_DONGLE
+
+config ZMK_KEYBOARD_NAME
+    default "Dongle"
+
+config ZMK_SPLIT
+    default y
+
+config ZMK_SPLIT_ROLE_CENTRAL
+    default y
+
+# Two halves of a split keyboard. A non-split keyboard sets 1.
+config ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS
+    default 2
+
+# Powered by USB: never deep-sleep.
+config ZMK_SLEEP
+    default n
+
+# Read the keyboard's battery levels.
+config ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING
+    default y
+
+endif

@@ -1,0 +1,19 @@
+/*
+ * Dongle (zmk-config docs/dual-mode/SPEC.md §5.6, §11.2): a mock kscan, so the
+ * dongle has no keys of its own. The keyboard's physical layout and matrix
+ * transform come from the user's config/dual_mode_dongle.overlay, which ZMK
+ * applies after this file.
+ */
+
+/ {
+    chosen {
+        zmk,kscan = &mock_kscan;
+    };
+
+    mock_kscan: mock_kscan {
+        compatible = "zmk,kscan-mock";
+        columns = <0>;
+        rows = <0>;
+        events = <>;
+    };
+};
