@@ -1,0 +1,26 @@
+/*
+ * &dual_mode: toggle dongle / standalone and reboot the left half (SPEC §5.5).
+ * Included by corne.keymap, so every image (left central, left peripheral,
+ * dongle, right) has this node with the same name.
+ *
+ * Node names must be at most 8 characters: the BLE split protocol carries the
+ * behavior name in ZMK_SPLIT_RUN_BEHAVIOR_DEV_LEN (9) bytes and truncates
+ * longer names, so the half can't find the behavior (ZMK itself uses
+ * "bootload", "sysreset"). The sources BUILD_ASSERT this.
+ */
+
+/ {
+    behaviors {
+        dual_mode: dualmode {
+            compatible = "zmk,behavior-dual-mode";
+            #binding-cells = <0>;
+        };
+
+        /* Hidden: the dongle sends the active layer to the halves with it
+           (SPEC §5.10). Not for keymap use. Name: 8 characters max. */
+        dm_layer: dm_layer {
+            compatible = "zmk,behavior-dual-mode-layer";
+            #binding-cells = <1>;
+        };
+    };
+};

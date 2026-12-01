@@ -1,0 +1,7 @@
+# &dm_layer: hidden; carries the dongle's active layer to the halves (SPEC §5.10).
+
+description: Corne dual-mode layer relay behavior (not for keymap use)
+
+compatible: "zmk,behavior-dual-mode-layer"
+
+include: one_param.yaml

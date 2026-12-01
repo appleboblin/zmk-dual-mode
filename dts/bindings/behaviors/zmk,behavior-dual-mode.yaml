@@ -1,0 +1,7 @@
+# &dual_mode: toggle dongle / standalone and reboot (SPEC §5.5).
+
+description: Corne dual-mode switch behavior
+
+compatible: "zmk,behavior-dual-mode"
+
+include: zero_param.yaml
