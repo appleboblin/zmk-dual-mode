@@ -1,0 +1,13 @@
+# App start (where the Adafruit UF2 bootloader starts the firmware) of boards
+# the stub and the packer know by name: the start of code_partition in the
+# board's devicetree. Any other nRF52840 board with that bootloader works with
+# --app-start / an address in place of the name.
+#
+# board          app start
+nice_nano        0x26000
+nrfmicro         0x26000
+puchi_ble        0x26000
+bluemicro840     0x26000
+mikoto           0x26000
+nrf52840_m2      0x26000
+xiao_ble         0x27000

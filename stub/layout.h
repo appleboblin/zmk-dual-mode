@@ -1,13 +1,13 @@
 /*
- * Flash layout for the boot stub (SPEC §5.2), from the board's
- * include/dual_mode/layouts/<board>.h, which scripts/build_stub.sh passes
- * with -include.
+ * Flash layout for the boot stub (SPEC §3), from include/dual_mode/layout.h
+ * plus the board's app start, DM_STUB_BASE, which scripts/build_stub.sh
+ * passes with -D.
  */
 
 #pragma once
 
 #ifndef DM_STUB_BASE
-#error "no board layout: build with scripts/build_stub.sh, which includes include/dual_mode/layouts/<board>.h"
+#error "no app start: build with scripts/build_stub.sh, which passes -DDM_STUB_BASE=<the board's app start>"
 #endif
 
 #define STUB_BASE ((uint32_t)DM_STUB_BASE)
