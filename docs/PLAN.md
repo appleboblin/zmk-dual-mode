@@ -8,12 +8,13 @@ Read `SPEC.md` first. Section numbers (§) refer to it. Task numbers continue zm
 | --- | --- | --- |
 | 1 | Move the code here unchanged (6.1–6.3) | done; every image unchanged |
 | 2 | Make it generic (6.4–6.7): dongle shield, per-board layouts, stub and packer per board, `switching-positions` | done; the owner's images unchanged, non-split keyboards build-tested |
-| 3 | For other people: README (6.8), CI (6.9), docs moved here (6.10), one layout for every board (6.11) | done Dec 1 (6.8, 6.9, 6.11); 6.10 Nov 30 |
+| 3 | For other people: README (6.8), CI (6.9), docs moved here (6.10), one layout for every board (6.11), mode page as a log (6.12) | done Dec 1 (6.8, 6.9, 6.11); 6.10 Nov 30; 6.12 Dec 1, not yet tried on hardware |
 
 **Next session (written Dec 1):** every planned task is done. zmk-config pins `673ecf4` (6.11), and the owner's Corne runs it: left half reflashed with the init file, right half and nice!nano dongle reset and re-paired, both modes work as before (Dec 1).
 - Not tried on hardware: a XIAO as the switching part, a keyboard that isn't split, a board other than the nice!nano with the shared layout. CI builds and packs the Corne and Hummingbird examples on every PR.
 - Questions the owner settled Dec 1, so they don't come up again: the override key has to be one of the switching part's own keys, because nothing else reaches it at power-on (`switching-positions` stays an optional check); `&dual_mode` itself works from any key. There's no per-board layout override, since it could only win back 4 KiB. zmk-multi-dongle is required on a split keyboard's other half and not used by this module's code.
 - What's left is the "Later" list below; each item needs owner approval first.
+- 6.12 (Dec 1), the mode page as a log of records, is built and host-tested only. zmk-config moves its pin; the owner flashes the left half with the update file (no init flash) and checks with `scripts/dump_mode.py` that each switch adds a record (README "Checking the saved mode").
 
 ## Rules for agents
 
@@ -35,6 +36,8 @@ Read `SPEC.md` first. Section numbers (§) refer to it. Task numbers continue zm
 6.9 (Dec 1, owner's choice): Corne on nice!nano (split, with `zmk-multi-dongle` on the right half) and Hummingbird on XIAO nRF52840 (not split), each in `tests/examples/<name>/` (`build.yaml` + `config/`). `.github/workflows/ci.yml` runs the host tests, then `tests/build_example.sh` per example: every image in its `build.yaml`, the stub for its board, and the packed pair, uploaded as one artifact per example. Built locally first in zmk-config's workspace: Corne standalone 231,800 B of 400 KiB, peripheral 191,504 of 352 KiB; Hummingbird standalone 205,080 of 396 KiB, peripheral 197,008 of 352 KiB; stub 476 B for both boards. Its own workflow instead of ZMK's `build-user-config`, which can't take a nested `config_path` and can't pack.
 
 6.11 (Dec 1, owner's choice; SPEC M7): one shared flash layout instead of one per board. `include/dual_mode/layout.h` and `boards/shields/dual_mode/dual_mode_layout.dtsi` replace `include/dual_mode/layouts/` and the per-board overlays; the stub runs from the board's app start up to `0x28000`. `build_stub.sh` and `pack.py --board` look the app start up in `scripts/boards.txt` (nice!nano, nRFMicro, Puchi-BLE, BlueMicro840, Mikoto, nRF52840 M.2 at `0x26000`, checked in ZMK's board files; XIAO at `0x27000`); `pack.py --app-start` / an address takes any other board. XIAO images and packed files unchanged (Hummingbird example compared byte for byte); the nice!nano layout moves up 4 KiB, so the owner's left half needs one init flash and re-pairing.
+
+6.12 (Dec 1, owner's choice): the mode page becomes a log of 512 eight-byte slots (SPEC §5). A switch writes the next blank slot and erases the page only when all are used, so the page lasts about 5 million switches instead of about 10,000. New pure helpers `dual_mode_record_is_blank()` and `dual_mode_record_used()` in `src/mode_record.c`, shared by the stub and `src/mode_store.c`; host tests for a blank, partly used, full and torn page. Packer, `first_install.c` and the flash layout unchanged; an existing single-record page reads the same, so updating needs no init flash. `scripts/dump_mode.py` reads the page back from a `CURRENT.UF2` dump (README "Checking the saved mode"). Built in zmk-config (`DUAL_MODE_DIR=… just build all && just pack-left`): stub 476 → 544 B; the owner's left images +144 B each, central 387,060 B of 405,504, peripheral 336,228 B of 360,448. Not tried on hardware.
 
 ## Later (each needs owner approval first)
 

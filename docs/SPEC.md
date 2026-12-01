@@ -82,20 +82,21 @@ Until 6.11 the nice!nano had its own layout 4 KiB lower (stub `0x26000`, mode `0
 ## 4. Boot stub
 
 - Bare-metal, no Zephyr. Linked at the board's app start (`build_stub.sh` passes it), ≤ the stub area minus the 32-byte manifest.
-- Behavior: read mode record at `0x28000`. `DONGLE` → target `0x8C000`; anything else (erased, invalid, `STANDALONE`) → target `0x29000`.
+- Behavior: read the current mode record (the last used slot of the page at `0x28000`, §5). `DONGLE` → target `0x8C000`; anything else (blank page, invalid, `STANDALONE`) → target `0x29000`.
 - Jump: load MSP from `target[0]`, set `SCB->VTOR = target`, branch to `target[1]`. Zephyr also sets VTOR itself in `prep_c.c`; setting it in the stub is harmless and needed for early faults.
 - Must not touch `GPREGRET` (bootloader uses it for DFU entry) and must not write flash.
 - Validate target (same rules as the bootloader's own check): MSP `target[0]` must satisfy `0x20000000 <= msp <= 0x20040000` (upper bound inclusive: the stack starts one past RAM end) and be 4-byte aligned; reset vector `target[1]` must have the Thumb bit set and `(target[1] & ~1)` must lie inside the target partition. On failure, fall back to central; if central also fails, spin (the bootloader stays reachable by double-tap reset).
 
 ## 5. Mode record
 
-- Location: first 8 bytes of `dual_mode_partition`.
-- Format: `uint32_t magic = 0x444D4F44` ("DMOD"), `uint32_t mode` (`1 = STANDALONE`, `2 = DONGLE`).
-- Missing magic or unknown mode ⇒ STANDALONE (safe default: needs no dongle).
-- Write = erase page + write 8 bytes, via Zephyr `flash_area_*`. Only C4 writes it.
+- Location: `dual_mode_partition`, one 4 KiB page used as a log of 512 eight-byte slots (since PLAN 6.12).
+- Format of a slot: `uint32_t magic = 0x444D4F44` ("DMOD"), `uint32_t mode` (`1 = STANDALONE`, `2 = DONGLE`). A blank slot is all `0xFF`.
+- Current record: the last slot before the first blank one (`dual_mode_record_used()`, shared by the stub and the firmware). A blank page, a missing magic or an unknown mode ⇒ STANDALONE (safe default: needs no dongle). A slot half written by a power cut isn't blank, so it counts as used and reads STANDALONE.
+- Write = 8 bytes into the first blank slot, via Zephyr `flash_area_*`; only when all 512 are used is the page erased first and the record written to slot 0. Only C4 writes it.
+- Why a log: flash wears by erasing (nRF52840: 10,000 erase cycles per page), not by programming erased bytes. Until 6.12 every switch erased the page (about 10,000 switches); now one erase covers 512 switches (about 5 million). A page with a single record in slot 0, as written before 6.12 or by the init file, is a valid log, so updating needs no init flash.
 - The packer (C5) emits two UF2s from the same images:
   - `corne_left_dual.uf2` (**update**): no blocks for the mode page or either settings partition, so reflashing keeps the current mode and both roles' bonds.
-  - `corne_left_dual_init.uf2` (**first install / reset**): additionally writes an INIT record (`magic`, `mode = 0x54494E49` "INIT") over the mode page. The stub boots the central image for it; the central image erases both settings partitions at `POST_KERNEL` (before `settings_load()`) and writes STANDALONE (`src/first_install.c`). The settings partitions can't be erased by UF2: they sit above the bootloader's `0xEA000` limit (§6.1). A corrupted or erased record only means STANDALONE, never a wipe.
+  - `corne_left_dual_init.uf2` (**first install / reset**): additionally writes an INIT record (`magic`, `mode = 0x54494E49` "INIT") into slot 0 and leaves the rest of the mode page blank. The stub boots the central image for it; the central image erases both settings partitions at `POST_KERNEL` (before `settings_load()`) and appends STANDALONE in slot 1 (`src/first_install.c`). The settings partitions can't be erased by UF2: they sit above the bootloader's `0xEA000` limit (§6.1). A corrupted or erased record only means STANDALONE, never a wipe.
 - Verified in the Adafruit bootloader source (`0ee8343`): UF2 writes are read-modify-write per 4 KiB page, untouched pages are preserved, and `0xFF` blocks leave a page erased. UF2 installs store `bank_0_crc = 0`, so the bootloader does no CRC check and runtime writes to the mode page cannot invalidate the app.
 - The stock `settings_reset` image does **not** work for this layout: it is linked at the app start (overwriting the stub) and clears only `0xEC000`. Use `corne_left_dual_init.uf2` instead.
 

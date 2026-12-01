@@ -80,9 +80,11 @@ static void __attribute__((noreturn)) spin(void) {
 }
 
 void __attribute__((noreturn)) stub_reset(void) {
-    const struct dual_mode_record *rec = (const struct dual_mode_record *)MODE_BASE;
+    const struct dual_mode_record *slots = (const struct dual_mode_record *)MODE_BASE;
+    size_t used = dual_mode_record_used(slots, DUAL_MODE_RECORD_SLOTS);
 
-    if (dual_mode_record_decode(rec) == DUAL_MODE_DONGLE &&
+    /* The last used slot is the current record (SPEC §5). */
+    if (used > 0 && dual_mode_record_decode(&slots[used - 1]) == DUAL_MODE_DONGLE &&
         image_valid(PERIPHERAL_BASE, PERIPHERAL_SIZE) &&
         image_intact(PERIPHERAL_BASE, PERIPHERAL_SIZE, false)) {
         jump_to(PERIPHERAL_BASE);
