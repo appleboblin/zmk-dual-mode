@@ -4,6 +4,8 @@ A ZMK module that switches a keyboard, split or not, between dongle mode (a dong
 
 The spec and plan are `docs/SPEC.md` and `docs/PLAN.md`; follow PLAN's "Rules for agents". zmk-config (`~/github/zmk-config`) is the owner's keyboard config and the test bed: firmware builds there (`DUAL_MODE_DIR=<this checkout> just build all` inside `nix develop`), and its `docs/dual-mode/` keeps the Corne-specific notes and the history up to PLAN 6.7. Never flash hardware.
 
+`README.md` is the user guide; update it with any change to options, shields, the keymap node, packing or flashing. The configs in `tests/examples/` are what CI builds (`tests/build_example.sh`); keep them working copies of what the README describes.
+
 ## Git workflow
 
 - Never commit or push to `main`. Every change goes through a pull request.
