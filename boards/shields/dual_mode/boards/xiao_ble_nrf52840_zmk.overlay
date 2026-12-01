@@ -1,41 +1,42 @@
 /*
- * Dual-mode flash layout for the Seeed XIAO nRF52840: Adafruit UF2
- * bootloader, app area from 0x27000 (SoftDevice v7 layout,
- * nrf52840_partition_uf2_sdv7.dtsi). Same as nice_nano_nrf52840_zmk.overlay but the stub,
- * the mode record and the standalone image start 4 KiB later, so the
- * standalone image has 396 KiB instead of 400 KiB. Shared by both images.
+ * Dual-mode flash layout for the Seeed XIAO nRF52840 (SPEC §5.2). The addresses are in
+ * include/dual_mode/layouts/xiao_ble.h, which the boot stub and the packer
+ * read too. Shared by both images: dual_mode_standalone.overlay and
+ * dual_mode_peripheral.overlay pick their own code and settings partitions.
  *
- *   0x00000-0x27000  reserved_partition_0          MBR + SoftDevice area (stock)
- *   0x27000-0x28000  stub_partition                boot stub
- *   0x28000-0x29000  dual_mode_partition           mode record
- *   0x29000-0x8C000  central_partition             standalone image code
- *   0x8C000-0xE4000  peripheral_partition          dongle-mode image code
- *   0xE4000-0xEC000  peripheral_storage_partition  dongle-mode image settings
- *   0xEC000-0xF4000  storage_partition             standalone image settings (stock)
- *   0xF4000-         boot_partition                bootloader (stock)
+ *   sd / reserved area      MBR + SoftDevice (stock)
+ *   stub_partition          boot stub
+ *   dual_mode_partition     mode record (§5.4)
+ *   central_partition       standalone image
+ *   peripheral_partition    dongle-mode image
+ *   peripheral_storage_partition  dongle-mode image settings
+ *   storage_partition       standalone image settings (stock)
+ *   boot_partition          bootloader (stock)
  *
- * Build-tested only. The stub and packer still use the nice!nano addresses
- * until PLAN 6.6, so a XIAO switching part can't be packed yet.
+ * The node names (partition@...) must match the addresses in the header;
+ * scripts/pack.py checks them.
  */
+
+#include <dual_mode/layouts/xiao_ble.h>
 
 /delete-node/ &code_partition;
 
 &flash0 {
     partitions {
         stub_partition: partition@27000 {
-            reg = <0x00027000 0x00001000>;
+            reg = <DM_STUB_BASE DM_STUB_SIZE>;
         };
         dual_mode_partition: partition@28000 {
-            reg = <0x00028000 0x00001000>;
+            reg = <DM_MODE_BASE DM_MODE_SIZE>;
         };
         central_partition: partition@29000 {
-            reg = <0x00029000 0x00063000>;
+            reg = <DM_CENTRAL_BASE DM_CENTRAL_SIZE>;
         };
         peripheral_partition: partition@8c000 {
-            reg = <0x0008c000 0x00058000>;
+            reg = <DM_PERIPHERAL_BASE DM_PERIPHERAL_SIZE>;
         };
         peripheral_storage_partition: partition@e4000 {
-            reg = <0x000e4000 0x00008000>;
+            reg = <DM_PERIPHERAL_SETTINGS_BASE DM_PERIPHERAL_SETTINGS_SIZE>;
         };
     };
 };

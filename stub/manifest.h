@@ -1,5 +1,5 @@
 /*
- * Image manifest, written by scripts/pack_left.py into the last 32 bytes of
+ * Image manifest, written by scripts/pack.py into the last 32 bytes of
  * the stub partition (both UF2 files carry it, so it always matches the
  * images). The stub checks the target image's CRC32 before jumping.
  */
@@ -8,7 +8,7 @@
 
 #include "layout.h"
 
-#define MANIFEST_ADDR (STUB_BASE + 0x1000u - 32u) /* 0x26FE0 */
+#define MANIFEST_ADDR (STUB_BASE + DM_STUB_SIZE - 32u) /* last 32 bytes of the stub partition */
 #define MANIFEST_MAGIC 0x464D4D44u                /* "DMMF" */
 
 struct dual_mode_manifest {
