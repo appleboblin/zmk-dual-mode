@@ -1,0 +1,14 @@
+# Corne on nice!nano with a nice!nano dongle (CI example, PLAN 6.9).
+# The two dual_mode_* images are packer inputs: don't flash them on their own.
+# The workflow packs them into corne_left_dual.uf2 and corne_left_dual_init.uf2.
+include:
+  - board: nice_nano//zmk
+    shield: corne_left dual_mode_standalone
+    artifact-name: corne_left_dual_central
+  - board: nice_nano//zmk
+    shield: corne_left dual_mode_peripheral
+    artifact-name: corne_left_dual_peripheral
+  - board: nice_nano//zmk
+    shield: corne_right
+  - board: nice_nano//zmk
+    shield: dual_mode_dongle

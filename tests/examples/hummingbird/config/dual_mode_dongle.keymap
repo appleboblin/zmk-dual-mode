@@ -1,0 +1,2 @@
+/* The dongle runs the Hummingbird's keymap. */
+#include "hummingbird.keymap"

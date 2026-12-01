@@ -1,0 +1,13 @@
+# Hummingbird (XIAO nRF52840, not split) with a nice!nano dongle (CI example,
+# PLAN 6.9). The two dual_mode_* images are packer inputs: don't flash them on
+# their own. The workflow packs them into hummingbird_dual.uf2 and
+# hummingbird_dual_init.uf2.
+include:
+  - board: xiao_ble//zmk
+    shield: hummingbird dual_mode_standalone
+    artifact-name: hummingbird_dual_central
+  - board: xiao_ble//zmk
+    shield: hummingbird dual_mode_peripheral
+    artifact-name: hummingbird_dual_peripheral
+  - board: nice_nano//zmk
+    shield: dual_mode_dongle
