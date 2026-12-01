@@ -1,0 +1,10 @@
+# The two images of the switching part (zmk-config docs/dual-mode/SPEC.md
+# §5.2, §11.2): add one of these after the keyboard's own shield, e.g.
+# "corne_left dual_mode_standalone". The flash layout comes from
+# boards/<board>_<soc>_<variant>.overlay in this folder.
+
+config SHIELD_DUAL_MODE_STANDALONE
+    def_bool $(shields_list_contains,dual_mode_standalone)
+
+config SHIELD_DUAL_MODE_PERIPHERAL
+    def_bool $(shields_list_contains,dual_mode_peripheral)

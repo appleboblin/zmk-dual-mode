@@ -1,7 +1,10 @@
 /*
- * Left-half flash layout for dual-mode (SPEC §5.2), nRF52840 under the
- * Adafruit UF2 bootloader. Shared by both images; each image's overlay
- * picks its own code and settings partitions in /chosen.
+ * Dual-mode flash layout for the nice!nano (SPEC §5.2): nRF52840, Adafruit
+ * UF2 bootloader, app area from 0x26000 (SoftDevice v6 layout). Shared by
+ * both images; dual_mode_standalone.overlay and dual_mode_peripheral.overlay
+ * pick their own code and settings partitions in /chosen. The stub
+ * (stub/layout.h) and the packer (scripts/pack_left.py) use the same
+ * addresses.
  *
  *   0x00000-0x26000  sd_partition                  MBR + SoftDevice area (stock)
  *   0x26000-0x27000  stub_partition                boot stub (C3)

@@ -1,9 +1,0 @@
-/* Central (standalone) image of the dual-role left half (SPEC §5.2). */
-#include "corne_left_dual_layout.dtsi"
-
-/ {
-    chosen {
-        zephyr,code-partition = &central_partition;
-        zephyr,settings-partition = &storage_partition;
-    };
-};

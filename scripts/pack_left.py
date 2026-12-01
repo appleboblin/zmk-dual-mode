@@ -33,7 +33,7 @@ UF2_MAGIC_START1 = 0x9E5D5157
 UF2_MAGIC_END = 0x0AB16F30
 UF2_BLOCK = 512
 
-# (name, start, end exclusive) — must match corne_left_dual_layout.dtsi and stub/layout.h
+# (name, start, end exclusive) — must match boards/shields/dual_mode/boards/nice_nano_nrf52840_zmk.overlay and stub/layout.h
 STUB = ("stub", 0x26000, 0x27000)
 MODE = ("mode", 0x27000, 0x28000)
 CENTRAL = ("central", 0x28000, 0x8C000)

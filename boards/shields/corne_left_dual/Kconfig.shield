@@ -1,8 +1,0 @@
-# Flash-layout overlays for the dual-role left half (SPEC §5.2).
-# Add one of these to the left half's shield list, after corne_left.
-
-config SHIELD_CORNE_LEFT_DUAL_CENTRAL
-    def_bool $(shields_list_contains,corne_left_dual_central)
-
-config SHIELD_CORNE_LEFT_DUAL_PERIPHERAL
-    def_bool $(shields_list_contains,corne_left_dual_peripheral)

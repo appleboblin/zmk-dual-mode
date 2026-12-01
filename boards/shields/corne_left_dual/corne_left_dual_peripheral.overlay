@@ -1,9 +1,0 @@
-/* Peripheral (dongle-mode) image of the dual-role left half (SPEC §5.2). */
-#include "corne_left_dual_layout.dtsi"
-
-/ {
-    chosen {
-        zephyr,code-partition = &peripheral_partition;
-        zephyr,settings-partition = &peripheral_storage_partition;
-    };
-};

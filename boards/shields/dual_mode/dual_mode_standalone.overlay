@@ -1,0 +1,15 @@
+/*
+ * Standalone image of the switching part (SPEC §5.2): the keyboard talks to
+ * the computer itself.
+ *
+ * "undefined node label" here means this board has no dual-mode flash layout
+ * yet: add boards/shields/dual_mode/boards/<board>_<soc>_<variant>.overlay,
+ * e.g. nice_nano_nrf52840_zmk.overlay.
+ */
+
+/ {
+    chosen {
+        zephyr,code-partition = &central_partition;
+        zephyr,settings-partition = &storage_partition;
+    };
+};

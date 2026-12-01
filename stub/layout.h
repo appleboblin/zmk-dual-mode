@@ -1,6 +1,6 @@
 /*
  * Left-half flash layout for the boot stub (SPEC §5.2). Must match
- * boards/shields/corne_left_dual/corne_left_dual_layout.dtsi;
+ * boards/shields/dual_mode/boards/nice_nano_nrf52840_zmk.overlay;
  * scripts/pack_left.py checks the image start addresses against it.
  */
 
