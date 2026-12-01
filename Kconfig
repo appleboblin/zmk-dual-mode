@@ -1,13 +1,28 @@
-# Corne dual-mode: dongle / standalone switching for the left half (SPEC §5.5).
+# Dual-mode: switch a keyboard between a dongle and standalone with one key
+# (zmk-config docs/dual-mode/SPEC.md §5.5, §11).
 
 menuconfig ZMK_DUAL_MODE
-    bool "Corne dual-mode (dongle / standalone)"
+    bool "Dual-mode (dongle / standalone)"
     help
       Provides the &dual_mode behavior. Enable it in every image that
-      compiles the shared keymap (left central, left peripheral, dongle,
-      right half).
+      compiles the shared keymap (both images of the switching part, the
+      dongle, and any other half).
 
 if ZMK_DUAL_MODE
+
+config ZMK_DUAL_MODE_STANDALONE_IMAGE
+    bool
+    default y if SHIELD_DUAL_MODE_STANDALONE
+    help
+      This is the switching part's standalone image (dual_mode_standalone
+      shield). It may be a split central or a keyboard with no split.
+
+config ZMK_DUAL_MODE_PERIPHERAL_IMAGE
+    bool
+    default y if SHIELD_DUAL_MODE_PERIPHERAL
+    help
+      This is the switching part's dongle-mode image (dual_mode_peripheral
+      shield), a split peripheral of the dongle.
 
 config ZMK_DUAL_MODE_STORE
     bool "Mode store and power-on override"
@@ -16,13 +31,13 @@ config ZMK_DUAL_MODE_STORE
     select FLASH_MAP
     help
       Read and write the mode record in dual_mode_partition. On by default
-      only in images that declare that partition (the dual-role left half).
+      only in images that declare that partition (the switching part).
       Without it, &dual_mode is a no-op.
 
 config ZMK_DUAL_MODE_FIRST_INSTALL_INIT_PRIORITY
     int "First-install settings wipe init priority"
     default 60
-    depends on ZMK_DUAL_MODE_STORE && ZMK_SPLIT_ROLE_CENTRAL
+    depends on ZMK_DUAL_MODE_STORE && ZMK_DUAL_MODE_STANDALONE_IMAGE
     help
       POST_KERNEL priority of the INIT-record settings wipe. Must run after
       the flash driver (FLASH_INIT_PRIORITY) and before settings are loaded.

@@ -1,0 +1,15 @@
+/*
+ * Dongle-mode image of the switching part (SPEC §5.2): a peripheral of the
+ * dongle.
+ *
+ * "undefined node label" here means this board has no dual-mode flash layout
+ * yet: add boards/shields/dual_mode/boards/<board>_<soc>_<variant>.overlay,
+ * e.g. nice_nano_nrf52840_zmk.overlay.
+ */
+
+/ {
+    chosen {
+        zephyr,code-partition = &peripheral_partition;
+        zephyr,settings-partition = &peripheral_storage_partition;
+    };
+};

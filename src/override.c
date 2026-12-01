@@ -32,7 +32,7 @@ BUILD_ASSERT(IS_LEFT_HALF_POSITION(OVERRIDE_POSITION),
              "dual-mode: override-key-position must be a left-half key (0-5, 12-17, 24-29, "
              "36-38); the left half reads it alone at power-on");
 
-#if !IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#if IS_ENABLED(CONFIG_ZMK_DUAL_MODE_PERIPHERAL_IMAGE)
 
 static void override_work_cb(struct k_work *work) {
     if (dual_mode_store_set(DUAL_MODE_STANDALONE) == 0) {
@@ -64,4 +64,4 @@ static int override_listener(const zmk_event_t *eh) {
 ZMK_LISTENER(dual_mode_override, override_listener);
 ZMK_SUBSCRIPTION(dual_mode_override, zmk_position_state_changed);
 
-#endif /* !CONFIG_ZMK_SPLIT_ROLE_CENTRAL */
+#endif /* CONFIG_ZMK_DUAL_MODE_PERIPHERAL_IMAGE */
