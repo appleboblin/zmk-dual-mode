@@ -17,7 +17,7 @@ enum dual_mode {
 };
 
 /*
- * Mode value written only by corne_left_dual_init.uf2 (first install /
+ * Mode value written only by the packer's <name>_init.uf2 (first install /
  * reset). Boots as STANDALONE; the central image then wipes both settings
  * partitions and writes a STANDALONE record (src/first_install.c).
  */

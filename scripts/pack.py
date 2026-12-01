@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Pack the dual-role left half into UF2s (PLAN 3.7, SPEC §5.2, §5.4).
+"""Pack the switching part of a dual-mode keyboard into UF2s (PLAN 3.7, 6.6; SPEC §5.2, §5.4).
 
-Merges the boot stub, the central image and the peripheral image into one
-image, then writes two UF2s (same encoding as Zephyr's uf2conv.py):
+Merges the boot stub, the standalone (central) image and the dongle-mode
+(peripheral) image into one image, then writes two UF2s (same encoding as
+Zephyr's uf2conv.py), named after --name:
 
-  corne_left_dual.uf2       update: no blocks for the mode page or either
-                            settings partition, so mode and bonds are kept
-  corne_left_dual_init.uf2  first install / reset: also writes the INIT record
-                            over the mode page; the central image then wipes
-                            both settings partitions at boot (first_install.c)
+  <name>.uf2       update: no blocks for the mode page or either settings
+                   partition, so mode and bonds are kept
+  <name>_init.uf2  first install / reset: also writes the INIT record over
+                   the mode page; the standalone image then wipes both
+                   settings partitions at boot (first_install.c)
 
-The UF2 bootloader (>= 0.7.0 on nRF52840) only accepts blocks below
-0xEA000; a block above it is dropped and the whole write never completes
-(SPEC §6.1). Both files must stay below that.
+The addresses come from include/dual_mode/layouts/<board>.h (--board), the
+same header the board's layout overlay and the stub use. The packer also
+checks that overlay's partition@ node names against the header.
+
+The UF2 bootloader only accepts blocks below DM_UF2_WRITE_END (0xEA000 for
+bootloader >= 0.7.0 on nRF52840); a block above it is dropped and the whole
+write never completes (SPEC §6.1). Both files must stay below that.
 
 Fails on any image outside its partition, a wrong start address, an overlap
 or a block past the bootloader limit, and checks the finished UF2s block by
@@ -20,6 +25,7 @@ block.
 """
 
 import argparse
+import re
 import struct
 import sys
 import zlib
@@ -33,24 +39,16 @@ UF2_MAGIC_START1 = 0x9E5D5157
 UF2_MAGIC_END = 0x0AB16F30
 UF2_BLOCK = 512
 
-# (name, start, end exclusive) — must match boards/shields/dual_mode/boards/nice_nano_nrf52840_zmk.overlay and stub/layout.h
-STUB = ("stub", 0x26000, 0x27000)
-MODE = ("mode", 0x27000, 0x28000)
-CENTRAL = ("central", 0x28000, 0x8C000)
-PERIPHERAL = ("peripheral", 0x8C000, 0xE4000)
-PERIPHERAL_SETTINGS = ("peripheral settings", 0xE4000, 0xEC000)
-CENTRAL_SETTINGS = ("central settings", 0xEC000, 0xF4000)
+ROOT = Path(__file__).resolve().parent.parent
 
-# Regions the update file must not touch.
-PRESERVED = [MODE, PERIPHERAL_SETTINGS, CENTRAL_SETTINGS]
+# (name, start, end exclusive), set from the board's layout header by
+# use_layout(): STUB, MODE, CENTRAL, PERIPHERAL, PERIPHERAL_SETTINGS,
+# CENTRAL_SETTINGS, PRESERVED (regions the update file must not touch),
+# UF2_WRITE_END and MANIFEST_ADDR (last 32 bytes of the stub partition,
+# stub/manifest.h).
+REGIONS = [("STUB", "stub"), ("MODE", "mode"), ("CENTRAL", "central"), ("PERIPHERAL", "peripheral"),
+           ("PERIPHERAL_SETTINGS", "peripheral settings"), ("CENTRAL_SETTINGS", "central settings")]
 
-# Highest address + 1 the UF2 bootloader writes: BOOTLOADER_REGION_START
-# (0xF4000) - DFU_APP_DATA_RESERVED (10 * 4096) on nRF52840, bootloader
-# 0.7.0-0.11.0 (src/usb/uf2/uf2cfg.h). Bootloader 0.5.0/0.6.x: 0xAD000.
-UF2_WRITE_END = 0xEA000
-
-# Image manifest in the last 32 bytes of the stub partition (stub/manifest.h)
-MANIFEST_ADDR = 0x26FE0
 MANIFEST_MAGIC = 0x464D4D44  # "DMMF"
 
 # Mode record written by the init file (include/dual_mode/mode.h)
@@ -60,7 +58,40 @@ INIT_RECORD = struct.pack("<II", DUAL_MODE_MAGIC, DUAL_MODE_RECORD_INIT)
 
 
 def fail(msg):
-    sys.exit(f"pack_left: error: {msg}")
+    sys.exit(f"pack: error: {msg}")
+
+
+def use_layout(board):
+    """Read include/dual_mode/layouts/<board>.h into the region globals."""
+    header = ROOT / "include" / "dual_mode" / "layouts" / f"{board}.h"
+    if not header.is_file():
+        fail(f"no dual-mode layout for board '{board}': {header}")
+    defs = {k: int(v, 0) for k, v in re.findall(r"^#define (DM_\w+) (0x[0-9A-Fa-f]+|\d+)\s*$",
+                                                 header.read_text(), re.M)}
+    g = globals()
+    for key, name in REGIONS:
+        try:
+            g[key] = (name, defs[f"DM_{key}_BASE"], defs[f"DM_{key}_BASE"] + defs[f"DM_{key}_SIZE"])
+        except KeyError as e:
+            fail(f"{header.name}: missing {e.args[0]}")
+    g["PRESERVED"] = [MODE, PERIPHERAL_SETTINGS, CENTRAL_SETTINGS]
+    g["UF2_WRITE_END"] = defs["DM_UF2_WRITE_END"]
+    g["MANIFEST_ADDR"] = STUB[2] - 32
+    check_overlays(board, header, defs)
+
+
+def check_overlays(board, header, defs):
+    """The partition@<addr> node names in the board's layout overlay must match the header."""
+    include = f"#include <dual_mode/layouts/{board}.h>"
+    overlays = [p for p in sorted((ROOT / "boards" / "shields" / "dual_mode" / "boards").glob("*.overlay"))
+                if include in p.read_text()]
+    if not overlays:
+        fail(f"no layout overlay in boards/shields/dual_mode/boards/ includes {header.name}")
+    for p in overlays:
+        for addr, key in re.findall(r"partition@([0-9a-f]+) \{\s*reg = <DM_(\w+)_BASE ", p.read_text()):
+            if int(addr, 16) != defs.get(f"DM_{key}_BASE"):
+                fail(f"{p.name}: node partition@{addr} has reg DM_{key}_BASE = "
+                     f"{defs.get(f'DM_{key}_BASE', 0):#x} ({header.name})")
 
 
 def uf2_to_intelhex(path):
@@ -134,12 +165,15 @@ def in_region(addr, region):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--board", required=True, help="layout name, e.g. nice_nano (include/dual_mode/layouts/<board>.h)")
+    ap.add_argument("--name", required=True, help="output name: writes <name>.uf2 and <name>_init.uf2")
     ap.add_argument("--stub", type=Path, required=True, help="stub .hex")
     ap.add_argument("--central", type=Path, required=True, help="central image .hex or .uf2")
     ap.add_argument("--peripheral", type=Path, required=True, help="peripheral image .hex or .uf2")
     ap.add_argument("--work-dir", type=Path, required=True, help="for the merged .hex files")
     ap.add_argument("--out-dir", type=Path, required=True, help="for the two .uf2 files")
     args = ap.parse_args()
+    use_layout(args.board)
 
     images = [
         (STUB, *load(args.stub, STUB)),
@@ -185,10 +219,10 @@ def main():
     args.work_dir.mkdir(parents=True, exist_ok=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    update_hex = args.work_dir / "corne_left_dual.hex"
-    init_hex = args.work_dir / "corne_left_dual_init.hex"
-    update_uf2 = args.out_dir / "corne_left_dual.uf2"
-    init_uf2 = args.out_dir / "corne_left_dual_init.uf2"
+    update_hex = args.work_dir / f"{args.name}.hex"
+    init_hex = args.work_dir / f"{args.name}_init.hex"
+    update_uf2 = args.out_dir / f"{args.name}.uf2"
+    init_uf2 = args.out_dir / f"{args.name}_init.uf2"
 
     merged.write_hex_file(str(update_hex))
 

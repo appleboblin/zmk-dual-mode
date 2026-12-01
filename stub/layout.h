@@ -1,18 +1,22 @@
 /*
- * Left-half flash layout for the boot stub (SPEC §5.2). Must match
- * boards/shields/dual_mode/boards/nice_nano_nrf52840_zmk.overlay;
- * scripts/pack_left.py checks the image start addresses against it.
+ * Flash layout for the boot stub (SPEC §5.2), from the board's
+ * include/dual_mode/layouts/<board>.h, which scripts/build_stub.sh passes
+ * with -include.
  */
 
 #pragma once
 
-#define STUB_BASE 0x00026000u
-#define MODE_BASE 0x00027000u
-#define CENTRAL_BASE 0x00028000u
-#define CENTRAL_SIZE 0x00064000u
-#define PERIPHERAL_BASE 0x0008C000u
-#define PERIPHERAL_SIZE 0x00058000u
+#ifndef DM_STUB_BASE
+#error "no board layout: build with scripts/build_stub.sh, which includes include/dual_mode/layouts/<board>.h"
+#endif
 
-/* nRF52840 RAM; the initial stack pointer sits one past the end. */
-#define RAM_BASE 0x20000000u
-#define RAM_END 0x20040000u
+#define STUB_BASE ((uint32_t)DM_STUB_BASE)
+#define MODE_BASE ((uint32_t)DM_MODE_BASE)
+#define CENTRAL_BASE ((uint32_t)DM_CENTRAL_BASE)
+#define CENTRAL_SIZE ((uint32_t)DM_CENTRAL_SIZE)
+#define PERIPHERAL_BASE ((uint32_t)DM_PERIPHERAL_BASE)
+#define PERIPHERAL_SIZE ((uint32_t)DM_PERIPHERAL_SIZE)
+
+/* The initial stack pointer sits one past the end of RAM. */
+#define RAM_BASE ((uint32_t)DM_RAM_BASE)
+#define RAM_END ((uint32_t)DM_RAM_END)

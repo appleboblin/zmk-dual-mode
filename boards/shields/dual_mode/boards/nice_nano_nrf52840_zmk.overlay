@@ -1,39 +1,42 @@
 /*
- * Dual-mode flash layout for the nice!nano (SPEC §5.2): nRF52840, Adafruit
- * UF2 bootloader, app area from 0x26000 (SoftDevice v6 layout). Shared by
- * both images; dual_mode_standalone.overlay and dual_mode_peripheral.overlay
- * pick their own code and settings partitions in /chosen. The stub
- * (stub/layout.h) and the packer (scripts/pack_left.py) use the same
- * addresses.
+ * Dual-mode flash layout for the nice!nano (SPEC §5.2). The addresses are in
+ * include/dual_mode/layouts/nice_nano.h, which the boot stub and the packer
+ * read too. Shared by both images: dual_mode_standalone.overlay and
+ * dual_mode_peripheral.overlay pick their own code and settings partitions.
  *
- *   0x00000-0x26000  sd_partition                  MBR + SoftDevice area (stock)
- *   0x26000-0x27000  stub_partition                boot stub (C3)
- *   0x27000-0x28000  dual_mode_partition           mode record (§5.4)
- *   0x28000-0x8C000  central_partition             central image code
- *   0x8C000-0xE4000  peripheral_partition          peripheral image code
- *   0xE4000-0xEC000  peripheral_storage_partition  peripheral image settings
- *   0xEC000-0xF4000  storage_partition             central image settings (stock)
- *   0xF4000-         boot_partition                bootloader (stock)
+ *   sd / reserved area      MBR + SoftDevice (stock)
+ *   stub_partition          boot stub
+ *   dual_mode_partition     mode record (§5.4)
+ *   central_partition       standalone image
+ *   peripheral_partition    dongle-mode image
+ *   peripheral_storage_partition  dongle-mode image settings
+ *   storage_partition       standalone image settings (stock)
+ *   boot_partition          bootloader (stock)
+ *
+ * The node names (partition@...) must match the addresses in the header;
+ * scripts/pack.py checks them.
  */
+
+#include <dual_mode/layouts/nice_nano.h>
 
 /delete-node/ &code_partition;
 
 &flash0 {
     partitions {
         stub_partition: partition@26000 {
-            reg = <0x00026000 0x00001000>;
+            reg = <DM_STUB_BASE DM_STUB_SIZE>;
         };
         dual_mode_partition: partition@27000 {
-            reg = <0x00027000 0x00001000>;
+            reg = <DM_MODE_BASE DM_MODE_SIZE>;
         };
         central_partition: partition@28000 {
-            reg = <0x00028000 0x00064000>;
+            reg = <DM_CENTRAL_BASE DM_CENTRAL_SIZE>;
         };
         peripheral_partition: partition@8c000 {
-            reg = <0x0008c000 0x00058000>;
+            reg = <DM_PERIPHERAL_BASE DM_PERIPHERAL_SIZE>;
         };
         peripheral_storage_partition: partition@e4000 {
-            reg = <0x000e4000 0x00008000>;
+            reg = <DM_PERIPHERAL_SETTINGS_BASE DM_PERIPHERAL_SETTINGS_SIZE>;
         };
     };
 };
