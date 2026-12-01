@@ -1,0 +1,36 @@
+/*
+ * Left-half flash layout for dual-mode (SPEC §5.2), nRF52840 under the
+ * Adafruit UF2 bootloader. Shared by both images; each image's overlay
+ * picks its own code and settings partitions in /chosen.
+ *
+ *   0x00000-0x26000  sd_partition                  MBR + SoftDevice area (stock)
+ *   0x26000-0x27000  stub_partition                boot stub (C3)
+ *   0x27000-0x28000  dual_mode_partition           mode record (§5.4)
+ *   0x28000-0x8C000  central_partition             central image code
+ *   0x8C000-0xE4000  peripheral_partition          peripheral image code
+ *   0xE4000-0xEC000  peripheral_storage_partition  peripheral image settings
+ *   0xEC000-0xF4000  storage_partition             central image settings (stock)
+ *   0xF4000-         boot_partition                bootloader (stock)
+ */
+
+/delete-node/ &code_partition;
+
+&flash0 {
+    partitions {
+        stub_partition: partition@26000 {
+            reg = <0x00026000 0x00001000>;
+        };
+        dual_mode_partition: partition@27000 {
+            reg = <0x00027000 0x00001000>;
+        };
+        central_partition: partition@28000 {
+            reg = <0x00028000 0x00064000>;
+        };
+        peripheral_partition: partition@8c000 {
+            reg = <0x0008c000 0x00058000>;
+        };
+        peripheral_storage_partition: partition@e4000 {
+            reg = <0x000e4000 0x00008000>;
+        };
+    };
+};
