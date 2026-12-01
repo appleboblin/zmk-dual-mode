@@ -1,10 +1,10 @@
 /*
- * Corne dual-mode: power-on override (SPEC §5.5).
+ * Dual-mode: power-on override (SPEC §5.5).
  *
  * Holding override-key-position for override-hold-ms within the first
  * CONFIG_ZMK_DUAL_MODE_OVERRIDE_WINDOW_MS after boot forces STANDALONE.
- * Only the peripheral (dongle-mode) image acts; the central image is
- * already standalone. The key event still bubbles on, so in dongle mode
+ * Only the dongle-mode image acts; the standalone image is already
+ * standalone. The key event still bubbles on, so in dongle mode
  * the press may also be typed via the dongle (accepted in the spec).
  */
 
@@ -25,12 +25,19 @@ BUILD_ASSERT(DT_NODE_EXISTS(DUAL_MODE_CONFIG),
 #define OVERRIDE_POSITION DT_PROP(DUAL_MODE_CONFIG, override_key_position)
 #define OVERRIDE_HOLD_MS DT_PROP(DUAL_MODE_CONFIG, override_hold_ms)
 
-/* Left-half positions of the 42-key Corne: 0-5, 12-17, 24-29, 36-38. */
-#define IS_LEFT_HALF_POSITION(p) (((p) < 36 && ((p) % 12) < 6) || ((p) >= 36 && (p) <= 38))
+/*
+ * The switching part reads the override key on its own at power-on, so the
+ * key must be on it. Checked only when the config lists the switching
+ * part's positions (switching-positions); a keyboard that isn't split
+ * doesn't need the list.
+ */
+#if DT_NODE_HAS_PROP(DUAL_MODE_CONFIG, switching_positions)
+#define IS_OVERRIDE_POSITION(node, prop, idx) (DT_PROP_BY_IDX(node, prop, idx) == OVERRIDE_POSITION) ||
 
-BUILD_ASSERT(IS_LEFT_HALF_POSITION(OVERRIDE_POSITION),
-             "dual-mode: override-key-position must be a left-half key (0-5, 12-17, 24-29, "
-             "36-38); the left half reads it alone at power-on");
+BUILD_ASSERT(DT_FOREACH_PROP_ELEM(DUAL_MODE_CONFIG, switching_positions, IS_OVERRIDE_POSITION) 0,
+             "dual-mode: override-key-position must be one of switching-positions; the switching "
+             "part reads it alone at power-on");
+#endif
 
 #if IS_ENABLED(CONFIG_ZMK_DUAL_MODE_PERIPHERAL_IMAGE)
 
