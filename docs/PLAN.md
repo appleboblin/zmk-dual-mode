@@ -10,6 +10,11 @@ Read `SPEC.md` first. Section numbers (§) refer to it. Task numbers continue zm
 | 2 | Make it generic (6.4–6.7): dongle shield, per-board layouts, stub and packer per board, `switching-positions` | done; the owner's images unchanged, non-split keyboards build-tested |
 | 3 | For other people: README (6.8), CI (6.9), docs moved here (6.10), one layout for every board (6.11) | done Dec 1 (6.8, 6.9, 6.11); 6.10 Nov 30 |
 
+**Next session (written Dec 1):** every planned task is done. zmk-config pins `673ecf4` (6.11), and the owner's Corne runs it: left half reflashed with the init file, right half and nice!nano dongle reset and re-paired, both modes work as before (Dec 1).
+- Not tried on hardware: a XIAO as the switching part, a keyboard that isn't split, a board other than the nice!nano with the shared layout. CI builds and packs the Corne and Hummingbird examples on every PR.
+- Questions the owner settled Dec 1, so they don't come up again: the override key has to be one of the switching part's own keys, because nothing else reaches it at power-on (`switching-positions` stays an optional check); `&dual_mode` itself works from any key. There's no per-board layout override, since it could only win back 4 KiB. zmk-multi-dongle is required on a split keyboard's other half and not used by this module's code.
+- What's left is the "Later" list below; each item needs owner approval first.
+
 ## Rules for agents
 
 1. The design in `SPEC.md` is approved. Do not change a decision (§1) or the flash layout (§3, `include/dual_mode/layout.h`) without asking.
