@@ -13,6 +13,7 @@ Read `SPEC.md` first. Section numbers (§) refer to it. Task numbers continue zm
 **Next session (written Dec 1):** every planned task is done. zmk-config pins `5b1efe8` (6.12, zmk-config #40). The owner's Corne runs 6.12 (left half updated from 6.11 with the update file, no init flash, Dec 1).
 - Not tried on hardware: a XIAO as the switching part, a keyboard that isn't split, a board other than the nice!nano with the shared layout. CI builds and packs the Corne and Hummingbird examples on every PR.
 - Questions the owner settled Dec 1, so they don't come up again: the override key has to be one of the switching part's own keys, because nothing else reaches it at power-on (`switching-positions` stays an optional check); `&dual_mode` itself works from any key. There's no per-board layout override, since it could only win back 4 KiB. zmk-multi-dongle is required on a split keyboard's other half and not used by this module's code.
+- Dec 3: the dongle no longer advertises to computers over Bluetooth (#18; README "Showing or hiding the dongle in Bluetooth lists"). zmk-config #47 moves its pin to it. Still to check on hardware, in dongle mode: a phone's Bluetooth scan doesn't list the dongle, and both halves reconnect and type. The owner decided against a key that turns advertising on and off.
 - What's left is the "Later" list below; each item needs owner approval first.
 - 6.12 (Dec 1), the mode page as a log of records, works on hardware: see the 6.12 note below. A full page (512 switches, then one erase) is covered by the host tests only.
 

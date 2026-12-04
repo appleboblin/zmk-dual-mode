@@ -101,6 +101,18 @@ Other shields (a display, for example) go after the keyboard's, as usual. The ri
 
 The shield's defaults: split central with 2 peripherals, sleep off, battery levels fetched from the halves. A keyboard that isn't split sets `CONFIG_ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS=1`.
 
+### Showing or hiding the dongle in Bluetooth lists
+
+The dongle sends keys over USB, so by default it's hidden: computers and phones can't find it or connect to it over Bluetooth. This doesn't affect its connection to the keyboard.
+
+To show it, add this to `config/dual_mode_dongle.conf`:
+
+```
+CONFIG_ZMK_DUAL_MODE_DONGLE_ADVERTISING=y
+```
+
+To hide it again, remove the line or set it to `n`. Either way, rebuild and flash only the dongle.
+
 ### The keymap
 
 Every image compiles the keymap, so every keyboard image needs `CONFIG_ZMK_DUAL_MODE=y` (in `corne.conf`) and the keymap needs:
@@ -218,6 +230,7 @@ slot   3: DMOD STANDALONE
 | `CONFIG_ZMK_DUAL_MODE` | `n` | turn the module on |
 | `CONFIG_ZMK_DUAL_MODE_OVERRIDE_WINDOW_MS` | `2000` | how long after power-on the override key is read |
 | `CONFIG_ZMK_DUAL_MODE_HANDOFF_PAUSE_S` | `15` | how long the dongle stays off after `&dual_mode` |
+| `CONFIG_ZMK_DUAL_MODE_DONGLE_ADVERTISING` | `n` | let computers find and pair with the dongle over Bluetooth, not just USB |
 | `CONFIG_ZMK_DUAL_MODE_LAYER_RELAY` | `y` on the dongle | send the active layer to the peripherals on every change |
 | `CONFIG_ZMK_DUAL_MODE_LAYER_DISPLAY` | `n` | on a peripheral: receive the dongle's active layer, for a screen that shows it (e.g. nice-view-art) |
 
