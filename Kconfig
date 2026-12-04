@@ -67,6 +67,14 @@ config ZMK_DUAL_MODE_HANDOFF_PAUSE_S
       so the right half joins the left instead of staying on the dongle
       (SPEC §5.7). 0 disables the pause.
 
+config ZMK_DUAL_MODE_DONGLE_ADVERTISING
+    bool "Dongle: advertise to computers over Bluetooth"
+    depends on SHIELD_DUAL_MODE_DONGLE
+    help
+      Let computers find and pair with the dongle over Bluetooth. Off by
+      default: the dongle is a USB keyboard, and would show up as a second
+      keyboard in the computer's Bluetooth list.
+
 config ZMK_DUAL_MODE_LAYER_DISPLAY
     bool "Receive the active layer from the dongle"
     depends on ZMK_SPLIT && !ZMK_SPLIT_ROLE_CENTRAL

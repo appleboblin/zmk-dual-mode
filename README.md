@@ -218,6 +218,7 @@ slot   3: DMOD STANDALONE
 | `CONFIG_ZMK_DUAL_MODE` | `n` | turn the module on |
 | `CONFIG_ZMK_DUAL_MODE_OVERRIDE_WINDOW_MS` | `2000` | how long after power-on the override key is read |
 | `CONFIG_ZMK_DUAL_MODE_HANDOFF_PAUSE_S` | `15` | how long the dongle stays off after `&dual_mode` |
+| `CONFIG_ZMK_DUAL_MODE_DONGLE_ADVERTISING` | `n` | let computers find and pair with the dongle over Bluetooth, not just USB |
 | `CONFIG_ZMK_DUAL_MODE_LAYER_RELAY` | `y` on the dongle | send the active layer to the peripherals on every change |
 | `CONFIG_ZMK_DUAL_MODE_LAYER_DISPLAY` | `n` | on a peripheral: receive the dongle's active layer, for a screen that shows it (e.g. nice-view-art) |
 
