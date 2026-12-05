@@ -11,10 +11,25 @@ used slots. Only slot 0 ever being used would mean the page is erased on
 every switch.
 """
 
+import re
 import struct
 import sys
+from pathlib import Path
 
-MODE_BASE, PAGE = 0x28000, 0x1000  # DM_MODE_BASE, DM_MODE_SIZE (include/dual_mode/layout.h)
+HEADER = Path(__file__).resolve().parent.parent / "include" / "dual_mode" / "layout.h"
+
+
+def layout():
+    """Read DM_MODE_BASE / DM_MODE_SIZE from the same header the firmware uses."""
+    try:
+        defs = {k: int(v, 0) for k, v in re.findall(
+            r"^#define (DM_\w+) (0x[0-9A-Fa-f]+|\d+)\s*$", HEADER.read_text(), re.M)}
+        return defs["DM_MODE_BASE"], defs["DM_MODE_SIZE"]
+    except (OSError, KeyError) as e:
+        sys.exit(f"dump_mode: can't read the mode page address from {HEADER}: {e}")
+
+
+MODE_BASE, PAGE = layout()
 UF2_MAGIC0, UF2_MAGIC1 = 0x0A324655, 0x9E5D5157
 NAMES = {1: "STANDALONE", 2: "DONGLE", 0x54494E49: "INIT"}
 
