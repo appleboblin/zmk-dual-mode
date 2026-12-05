@@ -3,10 +3,19 @@
 # switching part). The packed files are uploaded, one artifact per example.
 name: CI
 
+# Changes to docs only (Markdown, docs/, opencode.json) skip CI.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "opencode.json"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "opencode.json"
   workflow_dispatch:
 
 jobs:
