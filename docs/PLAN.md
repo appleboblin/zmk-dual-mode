@@ -25,7 +25,7 @@ Read `SPEC.md` first. Section numbers (§) refer to it. Task numbers continue zm
 4. Never flash hardware or ask for flashing as part of a task. The owner flashes and reports back.
 5. No patches to `zmk/` or `zephyr/`.
 6. Firmware changes are checked in zmk-config inside `nix develop` with `DUAL_MODE_DIR=<this checkout> just build all`. A change that shouldn't change the firmware must leave every zmk-config image and both packed left-half files byte for byte the same (compare clean builds).
-7. One PR per task, from a branch such as `dual-mode/6.8-readme`, squash-merged with a plain-language title and description (`CLAUDE.md`). When zmk-config must follow, merge here first, then move zmk-config's `west.yml` pin in its own PR.
+7. One PR per task, from a branch such as `dual-mode/6.8-readme`, squash-merged with a plain-language title and description (`AGENTS.md`). When zmk-config must follow, merge here first, then move zmk-config's `west.yml` pin in its own PR.
 
 ## Stage 3 — for other people
 
