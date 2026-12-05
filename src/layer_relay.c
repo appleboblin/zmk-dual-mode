@@ -4,7 +4,7 @@
  * After a layer change (coalesced over RELAY_DELAY_MS so bursts don't fill
  * ZMK's 5-entry split run queue, which drops its oldest entry when full),
  * send the highest active layer to every half via &dm_layer. When a half
- * connects, send again once it has had time to finish GATT discovery.
+ * connects, send a few times while it finishes GATT discovery.
  */
 
 #include <zephyr/bluetooth/conn.h>
@@ -18,8 +18,10 @@
 
 #define RELAY_DELAY_MS 25
 #define RECONNECT_DELAY_MS 3000
+#define RECONNECT_ATTEMPTS 3
 
 static uint8_t last_sent = UINT8_MAX;
+static uint8_t resend_attempts;
 
 static void send_layer(uint8_t layer) {
     struct zmk_behavior_binding binding = {
@@ -35,6 +37,12 @@ static void send_layer(uint8_t layer) {
     last_sent = layer;
 }
 
+static void relay_work_cb(struct k_work *work);
+static void resend_work_cb(struct k_work *work);
+
+static K_WORK_DELAYABLE_DEFINE(relay_work, relay_work_cb);
+static K_WORK_DELAYABLE_DEFINE(resend_work, resend_work_cb);
+
 static void relay_work_cb(struct k_work *work) {
     uint8_t layer = zmk_keymap_highest_layer_active();
     if (layer != last_sent) {
@@ -42,10 +50,13 @@ static void relay_work_cb(struct k_work *work) {
     }
 }
 
-static void resend_work_cb(struct k_work *work) { send_layer(zmk_keymap_highest_layer_active()); }
-
-static K_WORK_DELAYABLE_DEFINE(relay_work, relay_work_cb);
-static K_WORK_DELAYABLE_DEFINE(resend_work, resend_work_cb);
+static void resend_work_cb(struct k_work *work) {
+    send_layer(zmk_keymap_highest_layer_active());
+    if (resend_attempts > 1) {
+        resend_attempts--;
+        k_work_reschedule(&resend_work, K_MSEC(RECONNECT_DELAY_MS));
+    }
+}
 
 static int layer_relay_listener(const zmk_event_t *eh) {
     k_work_reschedule(&relay_work, K_MSEC(RELAY_DELAY_MS));
@@ -62,6 +73,7 @@ static void relay_connected(struct bt_conn *conn, uint8_t err) {
     if (err || bt_conn_get_info(conn, &info) || info.role != BT_CONN_ROLE_CENTRAL) {
         return;
     }
+    resend_attempts = RECONNECT_ATTEMPTS;
     k_work_reschedule(&resend_work, K_MSEC(RECONNECT_DELAY_MS));
 }
 
