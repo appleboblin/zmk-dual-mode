@@ -3,8 +3,14 @@
  *
  * After a layer change (coalesced over RELAY_DELAY_MS so bursts don't fill
  * ZMK's 5-entry split run queue, which drops its oldest entry when full),
- * send the highest active layer to every half via &dm_layer. When a half
- * connects, send a few times while it finishes GATT discovery.
+ * send the highest active layer to every half via &dm_layer.
+ *
+ * When a half connects, ZMK drops anything sent to it until it has discovered
+ * the half's GATT characteristics ("Run behavior handle not found"), which
+ * can take several seconds, and it raises no event when that
+ * is done. So send every RESEND_INTERVAL_MS for RESEND_ATTEMPTS tries: the
+ * layer lands within one interval of discovery finishing. Each try is one
+ * small write per half.
  */
 
 #include <zephyr/bluetooth/conn.h>
@@ -17,8 +23,8 @@
 #include <zmk/split/central.h>
 
 #define RELAY_DELAY_MS 25
-#define RECONNECT_DELAY_MS 3000
-#define RECONNECT_ATTEMPTS 3
+#define RESEND_INTERVAL_MS 500
+#define RESEND_ATTEMPTS 30 /* 15 s */
 
 static uint8_t last_sent = UINT8_MAX;
 static uint8_t resend_attempts;
@@ -54,7 +60,7 @@ static void resend_work_cb(struct k_work *work) {
     send_layer(zmk_keymap_highest_layer_active());
     if (resend_attempts > 1) {
         resend_attempts--;
-        k_work_reschedule(&resend_work, K_MSEC(RECONNECT_DELAY_MS));
+        k_work_reschedule(&resend_work, K_MSEC(RESEND_INTERVAL_MS));
     }
 }
 
@@ -73,8 +79,8 @@ static void relay_connected(struct bt_conn *conn, uint8_t err) {
     if (err || bt_conn_get_info(conn, &info) || info.role != BT_CONN_ROLE_CENTRAL) {
         return;
     }
-    resend_attempts = RECONNECT_ATTEMPTS;
-    k_work_reschedule(&resend_work, K_MSEC(RECONNECT_DELAY_MS));
+    resend_attempts = RESEND_ATTEMPTS;
+    k_work_reschedule(&resend_work, K_MSEC(RESEND_INTERVAL_MS));
 }
 
 BT_CONN_CB_DEFINE(dual_mode_layer_relay_conn) = {
